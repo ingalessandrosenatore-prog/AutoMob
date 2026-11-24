@@ -25,6 +25,7 @@ class WorkLogDetailBody extends StatelessWidget {
   Widget build(BuildContext context) => WorkLogDetailEntrance(
     builder: (context, entrance) => AmEdgeBlur(
       edgeExtent: 32,
+      bottomEdgeExtent: 22,
       child: SingleChildScrollView(
         key: const Key('work-log-detail-scroll'),
         padding: EdgeInsets.fromLTRB(20, topPadding, 20, 116),
@@ -177,30 +178,6 @@ class _HeroSummary extends StatelessWidget {
       },
     );
   }
-}
-
-class _WorkIcon extends StatelessWidget {
-  const _WorkIcon({required this.color});
-
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 58,
-    height: 58,
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: 0.08),
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: color.withValues(alpha: 0.42)),
-    ),
-    alignment: Alignment.center,
-    child: HugeIcon(
-      icon: HugeIcons.strokeRoundedTools,
-      color: color,
-      size: 28,
-      strokeWidth: 2,
-    ),
-  );
 }
 
 class _StatusPill extends StatelessWidget {

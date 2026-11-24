@@ -13,13 +13,15 @@ class AmEdgeBlur extends StatelessWidget {
     required this.child,
     super.key,
     this.edgeExtent = 10,
+    this.bottomEdgeExtent,
     this.opacity = 0.96,
     this.blur = kHeavyEffects,
-    this.sigma = 12,
+    this.sigma = 6,
   });
 
   final Widget child;
   final double edgeExtent;
+  final double? bottomEdgeExtent;
   final double opacity;
   final bool blur;
   final double sigma;
@@ -43,7 +45,7 @@ class AmEdgeBlur extends StatelessWidget {
             ),
             _EdgeFade(
               alignment: Alignment.bottomCenter,
-              extent: edgeExtent,
+              extent: bottomEdgeExtent ?? edgeExtent,
               color: background,
               opacity: opacity,
               blur: blur,

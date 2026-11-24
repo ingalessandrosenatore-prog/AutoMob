@@ -1,4 +1,5 @@
 import 'package:common_ui_widget/common_ui_widget.dart';
+import 'package:automob_work_log/maintenance.dart';
 
 import '../../../../core/widgets/mechanic_vehicle_card.dart';
 import '../../domain/entities/workshop_catalog.dart';
@@ -29,6 +30,22 @@ MechanicVehicleCardData mapWorkshopVehicleToCardData(
         title: work.title,
         subtitle:
             'Scadenza ${_formatKm(work.dueKm)} km · ${_formatKm(work.currentKm)} km attuali',
+      ),
+  ],
+  maintenanceGroups: [
+    for (final group in vehicle.maintenanceGroups)
+      MechanicMaintenanceGroupData(
+        title: group.type == VehicleMaintenanceGroup.tires
+            ? 'Gomme'
+            : group.type.label,
+        components: [
+          for (final part in group.components)
+            MechanicMaintenanceComponentData(
+              name: part.label,
+              percentage: part.percentage,
+              alertPercentage: part.alertPercentage,
+            ),
+        ],
       ),
   ],
   userProblems: [

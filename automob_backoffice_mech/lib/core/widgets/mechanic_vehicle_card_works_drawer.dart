@@ -2,17 +2,20 @@ import 'package:common_ui_widget/common_ui_widget.dart';
 import 'package:flutter/material.dart';
 
 import 'mechanic_vehicle_card_work_models.dart';
+import 'mechanic_vehicle_maintenance_rows.dart';
 
 class MechanicVehicleCardWorksDrawer extends StatelessWidget {
   const MechanicVehicleCardWorksDrawer({
     required this.mandatoryWorks,
     required this.userProblems,
+    this.maintenanceGroups = const [],
     this.onOpenVehicle,
     super.key,
   });
 
   final List<MechanicMandatoryWorkItemData> mandatoryWorks;
   final List<MechanicUserProblemItemData> userProblems;
+  final List<MechanicMaintenanceGroupData> maintenanceGroups;
   final VoidCallback? onOpenVehicle;
 
   @override
@@ -24,11 +27,15 @@ class MechanicVehicleCardWorksDrawer extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _WorksSectionHeader(
-            title: 'SCADENZE OBBLIGATORIE',
+            title: maintenanceGroups.isEmpty
+                ? 'SCADENZE OBBLIGATORIE'
+                : 'MANUTENZIONE',
             color: colors.accent,
           ),
           const SizedBox(height: 8),
-          if (mandatoryWorks.isEmpty)
+          if (maintenanceGroups.isNotEmpty)
+            MechanicVehicleMaintenanceRows(groups: maintenanceGroups)
+          else if (mandatoryWorks.isEmpty)
             _EmptyTimelineRow(
               label: 'Nessuna scadenza obbligatoria',
               color: colors.accent,

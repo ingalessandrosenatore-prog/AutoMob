@@ -21,12 +21,14 @@ class MechanicVehicleCardData {
     this.status = MechanicVehicleStatus.connected,
     this.warningLights = const [],
     this.mandatoryWorks = const [],
+    this.maintenanceGroups = const [],
     this.userProblems = const [],
     this.estimatedRevenueEuro = 150,
   });
 
   final List<AmWarningLightData> warningLights;
   final List<MechanicMandatoryWorkItemData> mandatoryWorks;
+  final List<MechanicMaintenanceGroupData> maintenanceGroups;
   final List<MechanicUserProblemItemData> userProblems;
   final int estimatedRevenueEuro;
   final String id;
@@ -36,7 +38,16 @@ class MechanicVehicleCardData {
   final int kilometers;
   final MechanicVehicleStatus status;
 
-  int get totalWorksCount => mandatoryWorks.length + userProblems.length;
+  int get totalWorksCount =>
+      (maintenanceGroups.isEmpty
+          ? mandatoryWorks.length
+          : maintenanceGroups.fold<int>(
+              0,
+              (count, group) =>
+                  count +
+                  group.components.where((component) => component.isDue).length,
+            )) +
+      userProblems.length;
 
   bool get requiresWork =>
       status != MechanicVehicleStatus.connected ||
@@ -168,6 +179,7 @@ class _MechanicVehicleCardState extends State<MechanicVehicleCard>
                           visible: false,
                           child: MechanicVehicleCardWorksDrawer(
                             mandatoryWorks: widget.vehicle.mandatoryWorks,
+                            maintenanceGroups: widget.vehicle.maintenanceGroups,
                             userProblems: userProblems,
                             onOpenVehicle: widget.onPressed,
                           ),

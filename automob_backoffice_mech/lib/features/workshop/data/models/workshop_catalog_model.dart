@@ -1,5 +1,7 @@
 import '../../../service_requests/domain/entities/warning_light_observation.dart';
+import 'package:automob_work_log/maintenance.dart';
 import '../../domain/entities/workshop_catalog.dart';
+import '../../domain/entities/workshop_maintenance.dart';
 
 final class WorkshopCatalogModel {
   const WorkshopCatalogModel({required this.mechanic, required this.vehicles});
@@ -70,6 +72,8 @@ final class WorkshopVehicleModel {
     this.tireRotationIntervalKm,
     this.lastTagliandoKm,
     this.lastDistributionKm,
+    this.componentMaintenance = const [],
+    this.lastServices = const {},
     this.createdAt,
     this.updatedAt,
   });
@@ -112,6 +116,25 @@ final class WorkshopVehicleModel {
     tireRotationIntervalKm: _nullableInteger(json['tire_rotation_interval_km']),
     lastTagliandoKm: _nullableInteger(json['last_tagliando_km']),
     lastDistributionKm: _nullableInteger(json['last_distribuzione_km']),
+    componentMaintenance: [
+      for (final row
+          in (json['component_maintenance'] as List? ?? const [])
+              .whereType<Map>())
+        VehicleComponentMaintenance(
+          partId: _integer(row['part_id']),
+          intervalKm: _nullableInteger(row['interval_km']),
+          intervalYears: _nullableInteger(row['interval_years']),
+          lastServiceKm: _nullableInteger(row['last_service_km']),
+          lastServiceDate: _date(row['last_service_date']),
+        ),
+    ],
+    lastServices: {
+      for (final entry in _map(json['last_works']).entries)
+        entry.key: WorkshopLastService(
+          km: _nullableInteger(_map(entry.value)['service_km']),
+          date: _date(_map(entry.value)['service_date']),
+        ),
+    },
     createdAt: _date(json['created_at']),
     updatedAt: _date(json['updated_at']),
   );
@@ -134,6 +157,8 @@ final class WorkshopVehicleModel {
   final int? tireRotationIntervalKm;
   final int? lastTagliandoKm;
   final int? lastDistributionKm;
+  final List<VehicleComponentMaintenance> componentMaintenance;
+  final Map<String, WorkshopLastService> lastServices;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -154,6 +179,8 @@ final class WorkshopVehicleModel {
     tireRotationIntervalKm: tireRotationIntervalKm,
     lastTagliandoKm: lastTagliandoKm,
     lastDistributionKm: lastDistributionKm,
+    componentMaintenance: List.unmodifiable(componentMaintenance),
+    lastServices: Map.unmodifiable(lastServices),
     createdAt: createdAt,
     updatedAt: updatedAt,
     requiresMaintenance: false,

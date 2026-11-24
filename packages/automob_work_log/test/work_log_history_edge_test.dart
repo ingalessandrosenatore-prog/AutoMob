@@ -29,13 +29,13 @@ void main() {
     final top = smartEdge.edges[0];
     expect(top.type, EdgeType.topEdge);
     expect(top.size, 120);
-    expect(top.sigma, 10);
+    expect(top.sigma, 5);
     expect(top.tintColor, background);
 
     final bottom = smartEdge.edges[1];
     expect(bottom.type, EdgeType.bottomEdge);
-    expect(bottom.size, 92);
-    expect(bottom.sigma, 10);
+    expect(bottom.size, 64);
+    expect(bottom.sigma, 5);
     expect(bottom.tintColor, background);
 
     for (final edge in smartEdge.edges) {

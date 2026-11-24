@@ -4,32 +4,8 @@ import 'package:auto_mob_v1/core/types/enum_pop_up.dart';
 
 import 'vehicle_maintenance_setting.dart';
 
-class MaintenanceComponentKpi extends Equatable {
-  const MaintenanceComponentKpi({
-    required this.label,
-    required this.percentage,
-    this.remainingKm,
-    this.dueDate,
-    this.parts = const [],
-  });
-
-  final String label;
-  final double? percentage;
-  final int? remainingKm;
-  final DateTime? dueDate;
-  final List<MaintenanceComponentKpi> parts;
-
-  double? get alertPercentage => parts.fold<double?>(percentage, (
-    lowest,
-    part,
-  ) {
-    final value = part.alertPercentage;
-    return value != null && (lowest == null || value < lowest) ? value : lowest;
-  });
-
-  @override
-  List<Object?> get props => [label, percentage, remainingKm, dueDate, parts];
-}
+export 'package:automob_work_log/maintenance.dart' show MaintenanceComponentKpi;
+import 'package:automob_work_log/maintenance.dart' show MaintenanceComponentKpi;
 
 /// KPI di una manutenzione "a chilometri" (tagliando, distribuzione, gomme...).
 /// E' un valore CALCOLATO (non sta sul DB): dice quanti km mancano al prossimo

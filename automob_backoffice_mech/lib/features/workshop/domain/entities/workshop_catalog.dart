@@ -1,7 +1,9 @@
 import 'package:equatable/equatable.dart';
+import 'package:automob_work_log/maintenance.dart';
 
 import '../../../service_requests/domain/entities/warning_light_observation.dart';
 import 'workshop_vehicle_work_item.dart';
+import 'workshop_maintenance.dart';
 
 export 'workshop_vehicle_work_item.dart';
 
@@ -43,6 +45,9 @@ final class WorkshopVehicle extends Equatable {
     this.tireRotationIntervalKm,
     this.lastTagliandoKm,
     this.lastDistributionKm,
+    this.componentMaintenance = const [],
+    this.lastServices = const {},
+    this.maintenanceGroups = const [],
     this.createdAt,
     this.updatedAt,
   });
@@ -65,6 +70,9 @@ final class WorkshopVehicle extends Equatable {
   final int? tireRotationIntervalKm;
   final int? lastTagliandoKm;
   final int? lastDistributionKm;
+  final List<VehicleComponentMaintenance> componentMaintenance;
+  final Map<String, WorkshopLastService> lastServices;
+  final List<WorkshopMaintenanceGroup> maintenanceGroups;
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final bool requiresMaintenance;
@@ -75,7 +83,14 @@ final class WorkshopVehicle extends Equatable {
 
   String get displayName => '$brand $model'.trim();
 
-  int get totalPendingWorksCount => mandatoryWorks.length + userProblems.length;
+  int get totalPendingWorksCount =>
+      (maintenanceGroups.isEmpty
+          ? mandatoryWorks.length
+          : maintenanceGroups.fold<int>(
+              0,
+              (total, group) => total + group.pendingCount,
+            )) +
+      userProblems.length;
 
   bool get hasPendingWorks =>
       requiresMaintenance ||
@@ -87,6 +102,7 @@ final class WorkshopVehicle extends Equatable {
     List<WorkshopMandatoryWork>? mandatoryWorks,
     List<WorkshopUserProblem>? userProblems,
     int? estimatedRevenueEuro,
+    List<WorkshopMaintenanceGroup>? maintenanceGroups,
   }) => WorkshopVehicle(
     id: id,
     plate: plate,
@@ -104,6 +120,9 @@ final class WorkshopVehicle extends Equatable {
     tireRotationIntervalKm: tireRotationIntervalKm,
     lastTagliandoKm: lastTagliandoKm,
     lastDistributionKm: lastDistributionKm,
+    componentMaintenance: componentMaintenance,
+    lastServices: lastServices,
+    maintenanceGroups: maintenanceGroups ?? this.maintenanceGroups,
     createdAt: createdAt,
     updatedAt: updatedAt,
     requiresMaintenance: requiresMaintenance ?? this.requiresMaintenance,
@@ -131,6 +150,9 @@ final class WorkshopVehicle extends Equatable {
     tireRotationIntervalKm,
     lastTagliandoKm,
     lastDistributionKm,
+    componentMaintenance,
+    lastServices,
+    maintenanceGroups,
     createdAt,
     updatedAt,
     requiresMaintenance,

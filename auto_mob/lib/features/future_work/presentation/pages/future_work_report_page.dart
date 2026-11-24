@@ -75,7 +75,7 @@ class _FutureWorkReportPageState extends State<FutureWorkReportPage> {
                 EdgeBlur(
                   type: EdgeType.topEdge,
                   size: topInset + AmWizardAppBar.height + 20,
-                  sigma: 10,
+                  sigma: 5,
                   tintColor: colors.background,
                   controlPoints: [
                     ControlPoint(position: 0.8, type: ControlPointType.visible),
@@ -87,8 +87,8 @@ class _FutureWorkReportPageState extends State<FutureWorkReportPage> {
                 ),
                 EdgeBlur(
                   type: EdgeType.bottomEdge,
-                  size: 24,
-                  sigma: 10,
+                  size: 17,
+                  sigma: 5,
                   tintColor: colors.background,
                   controlPoints: [
                     ControlPoint(position: 0, type: ControlPointType.visible),

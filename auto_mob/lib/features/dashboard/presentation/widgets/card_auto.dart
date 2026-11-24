@@ -156,51 +156,7 @@ class CardAuto extends StatelessWidget {
                               164.0,
                               232.0,
                             ),
-                            child: SmartEdge(
-                              blur: kHeavyEffects,
-                              opacity: 0.0,
-                              edges: [
-                                EdgeBlur(
-                                  type: EdgeType.bottomEdge,
-                                  size: 88,
-                                  sigma: 14,
-                                  tintColor: Colors.transparent,
-                                  controlPoints: [
-                                    ControlPoint(
-                                      position: 0.35,
-                                      type: ControlPointType.visible,
-                                    ),
-                                    ControlPoint(
-                                      position: 1.0,
-                                      type: ControlPointType.transparent,
-                                    ),
-                                  ],
-                                ),
-                              ],
-                              // ShaderMask dissolve l'alpha della foto verso
-                              // trasparente con curva morbida, rivelando il
-                              // gradiente sottostante della card senza taglio.
-                              child: ShaderMask(
-                                blendMode: BlendMode.dstIn,
-                                shaderCallback: (bounds) =>
-                                    const LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [
-                                        Colors.white,
-                                        Colors.white,
-                                        Color(0xCCFFFFFF),
-                                        Color(0x66FFFFFF),
-                                        Color(0x1AFFFFFF),
-                                        Colors.transparent,
-                                      ],
-                                      stops: [0.0, 0.42, 0.60, 0.78, 0.91, 1.0],
-                                    ).createShader(bounds),
-                                child: _VehicleImage(
-                                  immaginePath: immaginePath,
-                                ),
-                              ),
-                            ),
+                            child: _VehicleImage(immaginePath: immaginePath),
                           ),
                           Positioned(top: 12, right: 12, child: editPull),
                         ],

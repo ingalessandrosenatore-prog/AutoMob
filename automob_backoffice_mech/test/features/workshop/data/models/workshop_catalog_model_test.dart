@@ -27,6 +27,21 @@ void main() {
           'tire_rotation_interval_km': 10000,
           'last_tagliando_km': 110000,
           'last_distribuzione_km': 50000,
+          'component_maintenance': [
+            {
+              'part_id': 15,
+              'interval_km': 15000,
+              'interval_years': 1,
+              'last_service_km': 120000,
+              'last_service_date': '2026-03-01',
+            },
+          ],
+          'last_works': {
+            'pneumatici_inversione': {
+              'service_km': 119000,
+              'service_date': '2026-08-01',
+            },
+          },
           'reports': [
             {
               'record_id': 'rep-1',
@@ -49,6 +64,19 @@ void main() {
     expect(catalog.vehicles.single.displayName, 'Fiat Panda');
     expect(catalog.vehicles.single.lastTagliandoKm, 110000);
     expect(catalog.vehicles.single.lastDistributionKm, 50000);
+    expect(catalog.vehicles.single.componentMaintenance.single.partId, 15);
+    expect(
+      catalog.vehicles.single.componentMaintenance.single.intervalYears,
+      1,
+    );
+    expect(
+      catalog.vehicles.single.componentMaintenance.single.lastServiceDate,
+      DateTime(2026, 3, 1),
+    );
+    expect(
+      catalog.vehicles.single.lastServices['pneumatici_inversione']!.km,
+      119000,
+    );
     expect(
       catalog.vehicles.single.userProblems.single.description,
       'rumore porta destra',

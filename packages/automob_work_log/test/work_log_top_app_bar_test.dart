@@ -40,9 +40,12 @@ void main() {
       );
       final buttons = find.byType(AmSoftButton);
       expect(tester.getSize(buttons.first), const Size(48, 48));
-      expect(tester.getCenter(buttons.first).dx, 32);
-      expect(tester.getCenter(buttons.last).dx, width - 32);
-      expect(tester.getCenter(find.text('ALFA ROMEO GIULIA')).dx, width / 2);
+      expect(tester.getCenter(buttons.first).dx, closeTo(32, 0.001));
+      expect(tester.getCenter(buttons.last).dx, closeTo(width - 32, 0.001));
+      expect(
+        tester.getCenter(find.text('ALFA ROMEO GIULIA')).dx,
+        closeTo(width / 2, 0.001),
+      );
       expect(
         tester.getSize(find.text('ALFA ROMEO GIULIA')).height,
         greaterThan(20),

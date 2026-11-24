@@ -137,7 +137,7 @@ class _WorkLogWizardBodyState extends State<WorkLogWizardBody> {
                       type: EdgeType.topEdge,
                       size: topPadding > 0 ? topPadding + 12 : 84,
                       tintColor: colors.background,
-                      sigma: 10,
+                      sigma: 5,
                       controlPoints: [
                         ControlPoint(
                           position: 0.5,
@@ -151,9 +151,9 @@ class _WorkLogWizardBodyState extends State<WorkLogWizardBody> {
                     ),
                     EdgeBlur(
                       type: EdgeType.bottomEdge,
-                      size: _BottomBar.extent(context) + 16,
+                      size: (_BottomBar.extent(context) + 16) * 0.7,
                       tintColor: colors.background,
-                      sigma: 10,
+                      sigma: 5,
                       controlPoints: [
                         ControlPoint(
                           position: 0.5,

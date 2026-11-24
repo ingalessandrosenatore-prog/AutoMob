@@ -496,7 +496,7 @@ class _HomeViewBodyState extends State<_HomeViewBody>
               type: EdgeType.topEdge,
               size: 87,
               tintColor: colors.background,
-              sigma: 14,
+              sigma: 6,
               controlPoints: [
                 ControlPoint(position: 0.5, type: ControlPointType.visible),
                 ControlPoint(position: 1.0, type: ControlPointType.transparent),
@@ -504,9 +504,9 @@ class _HomeViewBodyState extends State<_HomeViewBody>
             ),
             EdgeBlur(
               type: EdgeType.bottomEdge,
-              size: 83,
+              size: 58,
               tintColor: colors.background,
-              sigma: 14,
+              sigma: 6,
               controlPoints: [
                 ControlPoint(position: 0.5, type: ControlPointType.visible),
                 ControlPoint(position: 1.0, type: ControlPointType.transparent),
@@ -541,8 +541,25 @@ class _HomeViewBodyState extends State<_HomeViewBody>
                   children: [
                     const SizedBox(height: 16),
 
-                    // lista auto
+                    // lista auto: si ricostruisce solo se cambiano i veicoli o le
+                    // segnalazioni, non quando cambia l'indice durante lo swipe.
                     BlocBuilder<DashboardBloc, DashboardState>(
+                      buildWhen: (previous, current) {
+                        if (previous.runtimeType != current.runtimeType) {
+                          return true;
+                        }
+                        if (previous is DashboardError &&
+                            current is DashboardError) {
+                          return previous.message != current.message;
+                        }
+                        if (previous is DashboardLoaded &&
+                            current is DashboardLoaded) {
+                          return previous.vehicles != current.vehicles ||
+                              previous.futureWorksByVehicleId !=
+                                  current.futureWorksByVehicleId;
+                        }
+                        return false;
+                      },
                       builder: (context, state) {
                         if (state is DashboardLoading ||
                             state is DashboardInitial) {
@@ -575,7 +592,7 @@ class _HomeViewBodyState extends State<_HomeViewBody>
                           // solo a textScale/dimensioni schermo, senza numeri magici.
                           final measure = vehicles.first;
                           return Padding(
-                            padding: const EdgeInsets.all(9.0),
+                            padding: const EdgeInsets.symmetric(vertical: 9.0),
                             child: Column(
                               children: [
                                 Stack(
@@ -603,9 +620,9 @@ class _HomeViewBodyState extends State<_HomeViewBody>
                                         edges: [
                                           EdgeBlur(
                                             type: EdgeType.leftEdge,
-                                            size: 10,
+                                            size: 25,
                                             tintColor: colors.background,
-                                            sigma: 10,
+                                            sigma: 5,
                                             controlPoints: [
                                               ControlPoint(
                                                 position: 0.3,
@@ -620,9 +637,9 @@ class _HomeViewBodyState extends State<_HomeViewBody>
                                           ),
                                           EdgeBlur(
                                             type: EdgeType.rightEdge,
-                                            size: 10,
+                                            size: 25,
                                             tintColor: colors.background,
-                                            sigma: 10,
+                                            sigma: 5,
                                             controlPoints: [
                                               ControlPoint(
                                                 position: 0.3,
@@ -795,19 +812,29 @@ class _HomeViewBodyState extends State<_HomeViewBody>
                                   ],
                                 ),
                                 const SizedBox(height: 8),
-                                AnimatedSmoothIndicator(
-                                  activeIndex: state.index,
-                                  count: vehicles.length,
-                                  effect: ExpandingDotsEffect(
-                                    dotHeight: 8,
-                                    dotWidth: 8,
-                                    expansionFactor: 2,
-                                    activeDotColor: colors.accent,
-                                    dotColor: colors.textSecondary.withValues(
-                                      alpha: 0.55,
-                                    ),
-                                    radius: 20,
-                                  ),
+                                BlocSelector<
+                                  DashboardBloc,
+                                  DashboardState,
+                                  int
+                                >(
+                                  selector: (state) => switch (state) {
+                                    DashboardLoaded(:final index) => index,
+                                    _ => 0,
+                                  },
+                                  builder: (context, activeIndex) =>
+                                      AnimatedSmoothIndicator(
+                                        activeIndex: activeIndex,
+                                        count: vehicles.length,
+                                        effect: ExpandingDotsEffect(
+                                          dotHeight: 8,
+                                          dotWidth: 8,
+                                          expansionFactor: 2,
+                                          activeDotColor: colors.accent,
+                                          dotColor: colors.textSecondary
+                                              .withValues(alpha: 0.55),
+                                          radius: 20,
+                                        ),
+                                      ),
                                 ),
                               ],
                             ),

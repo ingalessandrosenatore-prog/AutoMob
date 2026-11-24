@@ -3,6 +3,7 @@ import 'package:fpdart/fpdart.dart';
 import '../../../../core/error/failure.dart';
 import '../entities/workshop_catalog.dart';
 import '../repositories/workshop_repository.dart';
+import 'compute_workshop_maintenance.dart';
 
 final class GetWorkshopCatalog {
   const GetWorkshopCatalog(this.repository);
@@ -15,12 +16,17 @@ final class GetWorkshopCatalog {
   }
 
   WorkshopCatalog _enrichCatalog(WorkshopCatalog catalog) {
-    final vehicles = catalog.vehicles.map(_calculateStatus).toList()
-      ..sort(_compareVehicles);
+    final now = DateTime.now();
+    final vehicles =
+        catalog.vehicles
+            .map((vehicle) => _calculateStatus(vehicle, now))
+            .toList()
+          ..sort(_compareVehicles);
     return WorkshopCatalog(mechanic: catalog.mechanic, vehicles: vehicles);
   }
 
-  WorkshopVehicle _calculateStatus(WorkshopVehicle vehicle) {
+  WorkshopVehicle _calculateStatus(WorkshopVehicle vehicle, DateTime now) {
+    final groups = computeWorkshopMaintenance(vehicle, now);
     final tagliandoDue = _isDue(
       currentKm: vehicle.kmCurrent,
       lastServiceKm: vehicle.lastTagliandoKm,
@@ -60,9 +66,14 @@ final class GetWorkshopCatalog {
         : const <WorkshopUserProblem>[];
 
     return vehicle.copyWith(
-      mandatoryWorks: mandatoryWorks,
+      mandatoryWorks: vehicle.componentMaintenance.isEmpty
+          ? mandatoryWorks
+          : const [],
+      maintenanceGroups: groups,
       userProblems: userProblems,
-      requiresMaintenance: mandatoryWorks.isNotEmpty || userProblems.isNotEmpty,
+      requiresMaintenance:
+          groups.any((group) => group.pendingCount > 0) ||
+          userProblems.isNotEmpty,
     );
   }
 

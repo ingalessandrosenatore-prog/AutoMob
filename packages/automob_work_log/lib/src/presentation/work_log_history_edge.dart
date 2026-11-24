@@ -25,7 +25,7 @@ class WorkLogHistoryEdge extends StatelessWidget {
         type: EdgeType.topEdge,
         size: 120,
         tintColor: backgroundColor,
-        sigma: 10,
+        sigma: 5,
         controlPoints: [
           ControlPoint(position: 0.5, type: ControlPointType.visible),
           ControlPoint(position: 1, type: ControlPointType.transparent),
@@ -33,9 +33,9 @@ class WorkLogHistoryEdge extends StatelessWidget {
       ),
       EdgeBlur(
         type: EdgeType.bottomEdge,
-        size: 92,
+        size: 64,
         tintColor: backgroundColor,
-        sigma: 10,
+        sigma: 5,
         controlPoints: [
           ControlPoint(position: 0.5, type: ControlPointType.visible),
           ControlPoint(position: 1, type: ControlPointType.transparent),

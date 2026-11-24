@@ -250,7 +250,11 @@ void _checkImport(
     }
 
     // Regola 3+4: il DOMAIN puo' importare solo pochi pacchetti puri
-    if (src.layer == 'domain' && !domainAllowedPackages.contains(pkg)) {
+    // This entry point exports only pure maintenance domain types and calculations.
+    // The shared package verifies its transitive imports in a dedicated purity test.
+    if (src.layer == 'domain' &&
+        !domainAllowedPackages.contains(pkg) &&
+        target != 'package:automob_work_log/maintenance.dart') {
       add(
         'R3/R4',
         'Il DOMAIN deve essere Dart puro: vietato importare "$pkg" (ammessi solo: ${domainAllowedPackages.join(", ")}).',

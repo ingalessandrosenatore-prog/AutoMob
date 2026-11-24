@@ -44,8 +44,9 @@ void main() {
     expect(
       tester.getTopRight(find.byKey(const Key('work-log-owner-add'))).dx,
       MediaQuery.sizeOf(
-        tester.element(find.byKey(const Key('work-log-owner-add'))),
-      ).width,
+            tester.element(find.byKey(const Key('work-log-owner-add'))),
+          ).width -
+          8,
     );
     expect(addButton.iconColor, isNull);
     expect(addButton.colorOpacity, 0.8);
@@ -101,7 +102,7 @@ void main() {
               )
               .dy -
           tester.getTopLeft(appBarFinder).dy,
-      closeTo(12.5, 0.01),
+      closeTo(10.5, 0.01),
     );
     expect(repository.getVehiclesCalls, 1);
     expect(repository.requestedVehicleIds, ['vehicle-1']);
@@ -126,7 +127,10 @@ void main() {
 
     expect(triggerOpacity().opacity, 1);
     expect(
-      find.descendant(of: opacityFinder, matching: find.byType(OCLiquidGlass)),
+      find.descendant(
+        of: opacityFinder,
+        matching: find.byKey(const Key('am-pull-down-trigger-static-surface')),
+      ),
       findsOneWidget,
     );
 

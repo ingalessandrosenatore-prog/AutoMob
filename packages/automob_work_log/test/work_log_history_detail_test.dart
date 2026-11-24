@@ -107,10 +107,7 @@ void main() {
     );
     expect(selectedChip.selected, isTrue);
     expect(selectedChip.labelStyle?.color, AmThemeColors.light.accent);
-    expect(
-      (selectedChip.side! as BorderSide).color,
-      AmThemeColors.light.accent,
-    );
+    expect(selectedChip.side!.color, AmThemeColors.light.accent);
   });
 
   testWidgets('un rebuild dopo il ritorno non riapre il caricamento', (
