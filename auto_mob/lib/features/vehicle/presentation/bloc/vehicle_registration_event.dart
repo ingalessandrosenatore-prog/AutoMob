@@ -1,4 +1,4 @@
-import 'dart:io';
+import '../../domain/entities/registration_photo.dart';
 import 'package:equatable/equatable.dart';
 
 import '../../domain/entities/vehicle_maintenance_setting.dart';
@@ -113,11 +113,31 @@ class WorkLogStepSubmitted extends VehicleRegistrationEvent {
   ];
 }
 
-class PhotoStepSubmitted extends VehicleRegistrationEvent {
-  final File? fotoFile;
-  PhotoStepSubmitted({this.fotoFile});
+class RegistrationPhotoRequested extends VehicleRegistrationEvent {
+  RegistrationPhotoRequested(this.source);
+
+  final RegistrationPhotoSource source;
+
   @override
-  List<Object?> get props => [fotoFile];
+  List<Object?> get props => [source];
+}
+
+class RegistrationCropSaved extends VehicleRegistrationEvent {
+  RegistrationCropSaved(this.crop);
+
+  final VehiclePhotoCrop crop;
+
+  @override
+  List<Object?> get props => [crop];
+}
+
+class RegistrationPhotoContinued extends VehicleRegistrationEvent {
+  RegistrationPhotoContinued({this.confirmPlate = false});
+
+  final bool confirmPlate;
+
+  @override
+  List<Object?> get props => [confirmPlate];
 }
 
 class RegistrationStepBackPressed extends VehicleRegistrationEvent {}

@@ -1,3 +1,11 @@
+import 'package:image_picker/image_picker.dart';
+
+import '../../features/vehicle/data/datasources/registration_photo_data_source.dart';
+import '../../features/vehicle/data/datasources/registration_plate_ocr_data_source.dart';
+import '../../features/vehicle/data/repositories/registration_photo_repository_impl.dart';
+import '../../features/vehicle/domain/repositories/registration_photo_repository.dart';
+import '../../features/vehicle/domain/usecases/pick_registration_photo.dart';
+import '../../features/vehicle/domain/usecases/prepare_registration_photo.dart';
 import '../../features/future_work/domain/usecases/mark_future_work_done.dart';
 import '../../features/auth/domain/usecases/resolve_owner_access.dart';
 import '../../features/auth/domain/repositories/owner_access_repository.dart';
@@ -298,8 +306,19 @@ Future<void> _initVehicle() async {
     () => VehicleRemoteDataSourceImpl(supabaseClient: sl()),
   );
 
-  // Registrazione veicolo — pagina full-screen (rework da pop-up), solo
-  // front-end per ora: lookup targa mock, nessun salvataggio reale.
+  sl.registerLazySingleton<RegistrationPhotoRepository>(
+    () => RegistrationPhotoRepositoryImpl(
+      RegistrationPhotoDataSource(
+        ImagePicker(),
+        const RegistrationPlateOcrDataSource(),
+        cartellaFoto,
+      ),
+    ),
+  );
+  sl.registerLazySingleton(() => PickRegistrationPhoto(sl()));
+  sl.registerLazySingleton(() => PrepareRegistrationPhoto(sl()));
+
+  // Registrazione veicolo.
   sl.registerFactory<VehicleRegistrationBloc>(
     () => VehicleRegistrationBloc(
       lookupVehicleByPlate: sl(),
@@ -308,6 +327,8 @@ Future<void> _initVehicle() async {
       loadVehicleDraft: sl(),
       clearVehicleDraft: sl(),
       saveVehicle: sl(),
+      pickRegistrationPhoto: sl(),
+      prepareRegistrationPhoto: sl(),
     ),
   );
   sl.registerLazySingleton<LookupVehicleByPlate>(

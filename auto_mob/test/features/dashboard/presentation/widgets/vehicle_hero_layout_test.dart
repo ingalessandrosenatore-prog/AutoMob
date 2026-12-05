@@ -216,9 +216,8 @@ void main() {
   );
 
   testWidgets(
-    'Freni e Gomme usano le stesse righe e Inversione resta apribile',
+    'Freni e Gomme usano le stesse righe e i KPI sono in sola lettura',
     (tester) async {
-      MaintenanceKpi? opened;
       await tester.pumpWidget(
         MaterialApp(
           theme: AmTheme.dark,
@@ -228,7 +227,6 @@ void main() {
                 scene: null,
                 loading: false,
                 callouts: VehicleHeroCallout.forKpis(_kpis),
-                onKpiTap: (kpi) => opened = kpi,
               ),
             ),
           ),
@@ -251,7 +249,13 @@ void main() {
       expect(find.text('40%'), findsOneWidget);
       await tester.ensureVisible(find.text('Inversione'));
       await tester.tap(find.text('Inversione'));
-      expect(opened?.type, EnumPopUp.pneumaticiInversione);
+      expect(
+        find.ancestor(
+          of: find.text('Inversione'),
+          matching: find.byType(InkWell),
+        ),
+        findsNothing,
+      );
       expect(tester.takeException(), isNull);
     },
   );

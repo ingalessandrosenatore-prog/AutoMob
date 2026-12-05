@@ -1,3 +1,6 @@
+import 'package:auto_mob_v1/features/vehicle/domain/repositories/registration_photo_repository.dart';
+import 'package:auto_mob_v1/features/vehicle/domain/usecases/pick_registration_photo.dart';
+import 'package:auto_mob_v1/features/vehicle/domain/usecases/prepare_registration_photo.dart';
 import 'package:auto_mob_v1/features/vehicle/domain/entities/vehicle_draft.dart';
 import 'package:auto_mob_v1/features/vehicle/domain/entities/vehicle_lookup_result.dart';
 import 'package:auto_mob_v1/features/vehicle/domain/entities/vehicle_save_outcome.dart';
@@ -28,7 +31,11 @@ class MockClearDraft extends Mock implements ClearVehicleDraft {}
 
 class MockSaveVehicle extends Mock implements SaveVehicle {}
 
+class MockRegistrationPhotoRepository extends Mock
+    implements RegistrationPhotoRepository {}
+
 void main() {
+  final photoRepository = MockRegistrationPhotoRepository();
   late MockLookupVehicle lookupVehicle;
   late MockLookupMechanic lookupMechanic;
   late MockSaveDraft saveDraft;
@@ -57,6 +64,108 @@ void main() {
     loadVehicleDraft: loadDraft,
     clearVehicleDraft: clearDraft,
     saveVehicle: saveVehicle,
+    pickRegistrationPhoto: PickRegistrationPhoto(photoRepository),
+    prepareRegistrationPhoto: PrepareRegistrationPhoto(photoRepository),
+  );
+
+  const source = (path: 'full.jpg', width: 4000, height: 3000);
+  const crop = (left: 0.1, top: 0.2, right: 0.9, bottom: 0.8);
+
+  blocTest<VehicleRegistrationBloc, VehicleRegistrationState>(
+    'il ritaglio propone la targa senza interrogare il servizio veicolo',
+    setUp: () => when(() => photoRepository.prepare(source, crop)).thenAnswer(
+      (_) async => const Right((path: 'crop.jpg', textLines: ['AB 123 CD'])),
+    ),
+    build: buildBloc,
+    seed: () => const VehicleRegistrationState(
+      photoStatus: RegistrationPhotoStatus.framing,
+      sourcePhoto: source,
+    ),
+    act: (bloc) => bloc.add(RegistrationCropSaved(crop)),
+    expect: () => [
+      isA<VehicleRegistrationState>().having(
+        (s) => s.photoStatus,
+        'foto',
+        RegistrationPhotoStatus.scanning,
+      ),
+      isA<VehicleRegistrationState>()
+          .having((s) => s.photoStatus, 'foto', RegistrationPhotoStatus.confirm)
+          .having((s) => s.detectedPlate, 'targa proposta', 'AB123CD')
+          .having((s) => s.draft.fotoFile?.path, 'ritaglio', 'crop.jpg'),
+    ],
+    verify: (_) => verifyNever(() => lookupVehicle(any())),
+  );
+
+  blocTest<VehicleRegistrationBloc, VehicleRegistrationState>(
+    'con OCR vuoto conserva il ritaglio nuovo e avvisa prima dello step targa',
+    setUp: () {
+      when(() => photoRepository.prepare(source, crop)).thenAnswer(
+        (_) async => const Right((path: 'latest.jpg', textLines: [])),
+      );
+      when(
+        () => photoRepository.readOriginal(source),
+      ).thenAnswer((_) async => []);
+    },
+    build: buildBloc,
+    seed: () => const VehicleRegistrationState(
+      photoStatus: RegistrationPhotoStatus.framing,
+      sourcePhoto: source,
+    ),
+    act: (bloc) async {
+      final result = bloc.stream.firstWhere((s) => s.showsPhotoDialog);
+      bloc.add(RegistrationCropSaved(crop));
+      await result;
+      bloc.add(RegistrationPhotoContinued());
+    },
+    expect: () => [
+      isA<VehicleRegistrationState>().having(
+        (s) => s.photoStatus,
+        'foto',
+        RegistrationPhotoStatus.scanning,
+      ),
+      isA<VehicleRegistrationState>()
+          .having(
+            (s) => s.photoStatus,
+            'foto',
+            RegistrationPhotoStatus.unreadable,
+          )
+          .having((s) => s.currentStep, 'step foto', 0)
+          .having((s) => s.draft.fotoFile?.path, 'ultima foto', 'latest.jpg'),
+      isA<VehicleRegistrationState>()
+          .having((s) => s.currentStep, 'step targa', 1)
+          .having((s) => s.draft.fotoFile?.path, 'ultima foto', 'latest.jpg'),
+    ],
+    verify: (_) => verifyNever(() => lookupVehicle(any())),
+  );
+
+  blocTest<VehicleRegistrationBloc, VehicleRegistrationState>(
+    'il rifiuto della targa OCR apre lo step manuale senza effettuare la query',
+    build: buildBloc,
+    seed: () => const VehicleRegistrationState(
+      photoStatus: RegistrationPhotoStatus.confirm,
+      detectedPlate: 'AB123CD',
+    ),
+    act: (bloc) => bloc.add(RegistrationPhotoContinued()),
+    expect: () => [
+      isA<VehicleRegistrationState>()
+          .having((s) => s.currentStep, 'step targa', 1)
+          .having((s) => s.detectedPlate, 'targa proposta', isNull),
+    ],
+    verify: (_) => verifyNever(() => lookupVehicle(any())),
+  );
+
+  blocTest<VehicleRegistrationBloc, VehicleRegistrationState>(
+    'la conferma della targa OCR usa la ricerca esistente',
+    setUp: () => when(
+      () => lookupVehicle('AB123CD'),
+    ).thenAnswer((_) async => const Left(InvalidPlateLookupFailure())),
+    build: buildBloc,
+    seed: () => const VehicleRegistrationState(
+      photoStatus: RegistrationPhotoStatus.confirm,
+      detectedPlate: 'AB123CD',
+    ),
+    act: (bloc) => bloc.add(RegistrationPhotoContinued(confirmPlate: true)),
+    verify: (_) => verify(() => lookupVehicle('AB123CD')).called(1),
   );
 
   blocTest<VehicleRegistrationBloc, VehicleRegistrationState>(
@@ -277,7 +386,7 @@ void main() {
     act: (bloc) => bloc.add(RegistrationWithoutMechanicPressed()),
     expect: () => [
       isA<VehicleRegistrationState>()
-          .having((s) => s.currentStep, 'step', 1)
+          .having((s) => s.currentStep, 'step', 4)
           .having(
             (s) => s.mechanicStatus,
             'stato meccanico',
@@ -302,7 +411,7 @@ void main() {
       currentStep: 4,
       draft: VehicleDraft(targa: 'AB123CD'),
     ),
-    act: (bloc) => bloc.add(PhotoStepSubmitted()),
+    act: (bloc) => bloc.add(WorkLogStepSubmitted()),
     expect: () => [
       isA<VehicleRegistrationState>().having(
         (s) => s.status,

@@ -11,6 +11,7 @@ class AmWizardAppBar extends StatelessWidget {
     required this.onBackPressed,
     this.bottom,
     this.backButtonKey,
+    this.closeButton = false,
     super.key,
   });
 
@@ -21,6 +22,7 @@ class AmWizardAppBar extends StatelessWidget {
   final VoidCallback onBackPressed;
   final Widget? bottom;
   final Key? backButtonKey;
+  final bool closeButton;
 
   @override
   Widget build(BuildContext context) {
@@ -36,8 +38,10 @@ class AmWizardAppBar extends StatelessWidget {
           iconSize: AmControlMetrics.circularButtonIconSize,
           color: colors.background.withValues(alpha: 0.3),
           iconColor: colors.textPrimary,
-          icon: HugeIcons.strokeRoundedArrowLeft01,
-          tooltip: 'Indietro',
+          icon: closeButton
+              ? HugeIcons.strokeRoundedCancel01
+              : HugeIcons.strokeRoundedArrowLeft01,
+          tooltip: closeButton ? 'Chiudi' : 'Indietro',
           onPressed: onBackPressed,
           routeAnimation: routeAnimation,
         ),

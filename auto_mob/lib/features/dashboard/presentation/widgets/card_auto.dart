@@ -1,13 +1,14 @@
 import 'dart:io';
 
 import 'package:auto_mob_v1/core/config/performance_flags.dart';
+import 'package:auto_mob_v1/core/widgets/vehicle_photo_geometry.dart';
 import 'package:common_ui_widget/common_ui_widget.dart';
 import 'package:figma_squircle/figma_squircle.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 
-const _vehicleCardRadius = 28.0;
-const _cornerSmoothing = 0.8;
+const _vehicleCardRadius = VehiclePhotoGeometry.cardRadius;
+const _cornerSmoothing = VehiclePhotoGeometry.cornerSmoothing;
 
 SmoothBorderRadius _smoothRadius(double radius) =>
     SmoothBorderRadius(cornerRadius: radius, cornerSmoothing: _cornerSmoothing);
@@ -118,7 +119,7 @@ class CardAuto extends StatelessWidget {
     );
 
     return Padding(
-      padding: const EdgeInsets.all(9),
+      padding: const EdgeInsets.all(VehiclePhotoGeometry.cardPadding),
       child: LayoutBuilder(
         builder: (context, constraints) => Column(
           mainAxisSize: MainAxisSize.min,
@@ -128,7 +129,9 @@ class CardAuto extends StatelessWidget {
             // foto sfuma per 10px nel colore della card, senza stacco visivo.
             Container(
               key: const Key('vehicle-card-surface'),
-              padding: const EdgeInsets.all(1),
+              padding: const EdgeInsets.all(
+                VehiclePhotoGeometry.surfacePadding,
+              ),
               child: ClipPath(
                 clipper: ShapeBorderClipper(shape: _vehicleShape()),
                 child: DecoratedBox(
@@ -152,9 +155,8 @@ class CardAuto extends StatelessWidget {
                         children: [
                           SizedBox(
                             width: double.infinity,
-                            height: (constraints.maxWidth * 0.5625).clamp(
-                              164.0,
-                              232.0,
+                            height: VehiclePhotoGeometry.heightForCard(
+                              constraints.maxWidth,
                             ),
                             child: _VehicleImage(immaginePath: immaginePath),
                           ),

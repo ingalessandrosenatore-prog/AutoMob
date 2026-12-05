@@ -8,14 +8,9 @@ import 'vehicle_hero_scene.dart';
 import 'vehicle_hero_stage.dart';
 
 class HomeVehicleHero extends StatefulWidget {
-  const HomeVehicleHero({
-    super.key,
-    required this.kpis,
-    required this.onKpiTap,
-  });
+  const HomeVehicleHero({super.key, required this.kpis});
 
   final List<MaintenanceKpi> kpis;
-  final Future<void> Function(MaintenanceKpi) onKpiTap;
 
   @override
   State<HomeVehicleHero> createState() => _HomeVehicleHeroState();
@@ -46,7 +41,6 @@ class _HomeVehicleHeroState extends State<HomeVehicleHero> {
         scene: snapshot.data,
         loading: snapshot.connectionState != ConnectionState.done,
         callouts: callouts,
-        onKpiTap: widget.onKpiTap,
       ),
     );
   }

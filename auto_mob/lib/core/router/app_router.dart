@@ -1,3 +1,5 @@
+import '../../features/vehicle/presentation/bloc/vehicle_registration_bloc.dart';
+import '../../features/vehicle/presentation/bloc/vehicle_registration_event.dart';
 import '../../features/auth/presentation/pages/google_registration_page.dart';
 import 'package:auto_mob_v1/features/dashboard/presentation/pages/home_view.dart';
 import 'package:auto_mob_v1/core/router/am_animated_branch_container.dart';
@@ -175,7 +177,11 @@ class AppRouter {
         name: 'aggiungi_veicolo',
         pageBuilder: (context, state) => AmFadeThroughPage(
           key: state.pageKey,
-          child: const VehicleRegistrationPage(),
+          child: BlocProvider(
+            create: (_) =>
+                di.sl<VehicleRegistrationBloc>()..add(RegistrationStarted()),
+            child: const VehicleRegistrationPage(),
+          ),
         ),
       ),
 

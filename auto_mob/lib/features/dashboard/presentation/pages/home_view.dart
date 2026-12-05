@@ -8,7 +8,6 @@ import 'package:auto_mob_v1/core/widgets/refresh/am_sliver_app_bar_delegate.dart
 import 'package:auto_mob_v1/core/widgets/refresh/am_wheel_refresh_indicator.dart';
 import 'package:auto_mob_v1/features/auth/domain/entities/app_user.dart';
 import 'package:auto_mob_v1/features/vehicle/domain/entities/maintenance_kpi.dart';
-import 'package:automob_work_log/automob_work_log.dart' show WorkLogSaveResult;
 import 'package:common_ui_widget/common_ui_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -18,16 +17,13 @@ import 'package:image_picker/image_picker.dart';
 import 'package:oc_liquid_glass/oc_liquid_glass.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 
-import '../../../../core/services/haptic_service.dart';
 import '../bloc/dashboard_bloc.dart';
 import '../bloc/dashboard_event.dart';
 import '../bloc/dashboard_state.dart';
 import '../bloc/notification_prompt_bloc.dart';
 import '../bloc/notification_prompt_event.dart';
 import '../bloc/notification_prompt_state.dart';
-import '../maintenance_kpi_work_log_launch.dart';
 import '../widgets/card_auto.dart';
-import '../widgets/component_maintenance_details.dart';
 import '../widgets/dashboard_scroll_activity.dart';
 import '../widgets/home_costs_section.dart';
 import '../widgets/home_future_work_timeline.dart';
@@ -620,9 +616,9 @@ class _HomeViewBodyState extends State<_HomeViewBody>
                                         edges: [
                                           EdgeBlur(
                                             type: EdgeType.leftEdge,
-                                            size: 25,
+                                            size: 9,
                                             tintColor: colors.background,
-                                            sigma: 5,
+                                            sigma: 2,
                                             controlPoints: [
                                               ControlPoint(
                                                 position: 0.3,
@@ -637,9 +633,9 @@ class _HomeViewBodyState extends State<_HomeViewBody>
                                           ),
                                           EdgeBlur(
                                             type: EdgeType.rightEdge,
-                                            size: 25,
+                                            size: 9,
                                             tintColor: colors.background,
-                                            sigma: 5,
+                                            sigma: 2,
                                             controlPoints: [
                                               ControlPoint(
                                                 position: 0.3,
@@ -892,10 +888,7 @@ class _HomeViewBodyState extends State<_HomeViewBody>
                         DashboardLoaded(:final kpis) => kpis,
                         _ => const [],
                       },
-                      builder: (context, kpis) => HomeVehicleHero(
-                        kpis: kpis,
-                        onKpiTap: (kpi) => _openMaintenanceDetail(context, kpi),
-                      ),
+                      builder: (context, kpis) => HomeVehicleHero(kpis: kpis),
                     ),
 
                     Padding(
@@ -1120,50 +1113,5 @@ class _HomeViewBodyState extends State<_HomeViewBody>
     await bloc.stream.firstWhere(
       (s) => s is! DashboardLoaded || !s.isRefreshing,
     );
-  }
-
-  Future<void> _openMaintenanceDetail(
-    BuildContext context,
-    MaintenanceKpi kpi,
-  ) async {
-    final s = context.read<DashboardBloc>().state;
-    AmHaptics.tap();
-    if (s is DashboardLoaded) {
-      final v = s.vehicles[s.index];
-      final dashboardBloc = context.read<DashboardBloc>();
-      if (kpi.group case final group?) {
-        final register = await showModalBottomSheet<bool>(
-          context: context,
-          isScrollControlled: true,
-          builder: (sheetContext) => ComponentMaintenanceDetails(
-            kpi: kpi,
-            onRegister: () => Navigator.pop(sheetContext, true),
-          ),
-        );
-        if (register != true || !context.mounted) return;
-        final saved = await context.pushNamed<WorkLogSaveResult>(
-          'aggiungi_lavoro',
-          extra: {
-            'vehicleId': v.id,
-            'vehicleName': '${v.brand} ${v.model}',
-            'currentKm': v.kmCurrent,
-            'initialWorkType': group.workType,
-            if (group.workType == 'altro') 'initialCustomName': group.label,
-          },
-        );
-        if (saved != null && !dashboardBloc.isClosed) {
-          dashboardBloc.add(DashboardRefreshRequested());
-        }
-        return;
-      }
-      final salvato = await context.pushNamed(
-        'dettaglio_lavoro',
-        extra: maintenanceKpiWorkLogLaunch(v, kpi).toRouteExtra(),
-      );
-      // Al ritorno, se il lavoro e' stato salvato, ricarico la dashboard.
-      if (salvato == true) {
-        dashboardBloc.add(DashboardRefreshRequested());
-      }
-    }
   }
 }

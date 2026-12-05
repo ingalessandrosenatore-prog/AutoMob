@@ -1,6 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/entities/vehicle_lookup_result.dart';
+import '../../domain/usecases/pick_registration_photo.dart';
+import '../../domain/usecases/prepare_registration_photo.dart';
 import '../../domain/entities/vehicle_draft.dart';
 import '../../domain/usecases/clear_vehicle_draft.dart';
 import '../../domain/usecases/load_vehicle_draft.dart';
@@ -20,6 +24,9 @@ class VehicleRegistrationBloc
   final ClearVehicleDraft clearVehicleDraft;
   final SaveVehicle saveVehicle;
 
+  final PickRegistrationPhoto pickRegistrationPhoto;
+  final PrepareRegistrationPhoto prepareRegistrationPhoto;
+
   VehicleRegistrationBloc({
     required this.lookupVehicleByPlate,
     required this.lookupMechanicByCode,
@@ -27,6 +34,8 @@ class VehicleRegistrationBloc
     required this.loadVehicleDraft,
     required this.clearVehicleDraft,
     required this.saveVehicle,
+    required this.pickRegistrationPhoto,
+    required this.prepareRegistrationPhoto,
   }) : super(const VehicleRegistrationState()) {
     on<RegistrationStarted>(_onStarted);
     on<MechanicStepSubmitted>(_onMechanicStep);
@@ -37,7 +46,9 @@ class VehicleRegistrationBloc
     on<LookupDialogAcknowledged>(_onLookupDialogAcknowledged);
     on<VerifyStepSubmitted>(_onVerifyStep);
     on<WorkLogStepSubmitted>(_onWorkLogStep);
-    on<PhotoStepSubmitted>(_onPhotoStep);
+    on<RegistrationPhotoRequested>(_onPhotoRequested);
+    on<RegistrationCropSaved>(_onCropSaved);
+    on<RegistrationPhotoContinued>(_onPhotoContinued);
     on<RegistrationStepBackPressed>(_onStepBack);
     on<RegistrationDraftDiscarded>(_onDiscard);
     on<RegistrationDraftSaveRequested>(_onSaveDraft);
@@ -63,6 +74,7 @@ class VehicleRegistrationBloc
     MechanicStepSubmitted event,
     Emitter<VehicleRegistrationState> emit,
   ) async {
+    if (state.mechanicStatus == MechanicLookupStatus.loading) return;
     final code = event.codiceMeccanico?.trim();
     if (code == null || code.isEmpty) return _advanceWithoutMechanic(emit);
     emit(state.copyWith(mechanicStatus: MechanicLookupStatus.loading));
@@ -93,7 +105,7 @@ class VehicleRegistrationBloc
         await _persist(draft);
         emit(
           state.copyWith(
-            currentStep: 1,
+            currentStep: 4,
             draft: draft,
             mechanicStatus: MechanicLookupStatus.found,
             clearMessage: true,
@@ -120,7 +132,7 @@ class VehicleRegistrationBloc
     await _persist(draft);
     emit(
       state.copyWith(
-        currentStep: 1,
+        currentStep: 4,
         draft: draft,
         mechanicStatus: MechanicLookupStatus.idle,
         clearMessage: true,
@@ -131,7 +143,13 @@ class VehicleRegistrationBloc
   Future<void> _onPlateSubmitted(
     PlateSubmitted event,
     Emitter<VehicleRegistrationState> emit,
+  ) => _lookupPlate(event.targa, emit);
+
+  Future<void> _lookupPlate(
+    String plate,
+    Emitter<VehicleRegistrationState> emit,
   ) async {
+    if (state.lookupStatus == RegistrationLookupStatus.loading) return;
     if (state.draft.lookupAttemptConsumed) {
       emit(
         state.copyWith(
@@ -148,21 +166,19 @@ class VehicleRegistrationBloc
         clearLookupFailure: true,
       ),
     );
-    final result = await lookupVehicleByPlate(event.targa);
+    final result = await lookupVehicleByPlate(plate);
     await result.fold(
       (failure) async {
         final consumed = failure.consumesAttempt;
         final draft = state.draft.copyWith(
-          targa: event.targa
-              .replaceAll(RegExp(r'[^A-Za-z0-9]'), '')
-              .toUpperCase(),
+          targa: plate.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').toUpperCase(),
           lookupAttemptConsumed: consumed,
           datiInModifica: consumed,
         );
-        if (consumed) await _persist(draft);
+        await _persist(draft);
         emit(
           state.copyWith(
-            currentStep: consumed ? 2 : 1,
+            currentStep: consumed ? 2 : state.currentStep,
             draft: draft,
             lookupStatus: RegistrationLookupStatus.failure,
             lookupFailure: failure,
@@ -277,6 +293,7 @@ class VehicleRegistrationBloc
     WorkLogStepSubmitted event,
     Emitter<VehicleRegistrationState> emit,
   ) async {
+    if (state.status == RegistrationStatus.loading) return;
     final draft = state.draft.copyWith(
       maintenanceSettings: event.maintenanceSettings,
       brakeInspectionDate: event.brakeInspectionDate,
@@ -291,17 +308,8 @@ class VehicleRegistrationBloc
       kmUltimaInversioneGomme: event.kmUltimaInversioneGomme,
       intervalloInversioneGomme: event.intervalloInversioneGomme,
     );
-    await _persist(draft);
-    emit(state.copyWith(draft: draft, currentStep: 4));
-  }
-
-  Future<void> _onPhotoStep(
-    PhotoStepSubmitted event,
-    Emitter<VehicleRegistrationState> emit,
-  ) async {
-    final draft = state.draft.copyWith(fotoFile: event.fotoFile);
-    await _persist(draft);
     emit(state.copyWith(draft: draft, status: RegistrationStatus.loading));
+    await _persist(draft);
     final result = await saveVehicle(draft);
     await result.fold(
       (failure) async => emit(
@@ -323,10 +331,111 @@ class VehicleRegistrationBloc
     );
   }
 
+  Future<void> _onPhotoRequested(
+    RegistrationPhotoRequested event,
+    Emitter<VehicleRegistrationState> emit,
+  ) async {
+    if (state.currentStep != 0 ||
+        state.photoBusy ||
+        state.lookupStatus == RegistrationLookupStatus.loading) {
+      return;
+    }
+    final previous = state.photoStatus;
+    emit(
+      state.copyWith(
+        photoStatus: RegistrationPhotoStatus.picking,
+        clearMessage: true,
+      ),
+    );
+    final result = await pickRegistrationPhoto(event.source);
+    result.fold(
+      (failure) =>
+          emit(state.copyWith(photoStatus: previous, message: failure.message)),
+      (photo) => emit(
+        state.copyWith(
+          photoStatus: photo == null
+              ? previous
+              : RegistrationPhotoStatus.framing,
+          sourcePhoto: photo,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _onCropSaved(
+    RegistrationCropSaved event,
+    Emitter<VehicleRegistrationState> emit,
+  ) async {
+    final photo = state.sourcePhoto;
+    if (state.photoStatus != RegistrationPhotoStatus.framing || photo == null) {
+      return;
+    }
+    emit(
+      state.copyWith(
+        photoStatus: RegistrationPhotoStatus.scanning,
+        clearMessage: true,
+      ),
+    );
+    final result = await prepareRegistrationPhoto(photo, event.crop);
+    await result.fold(
+      (failure) async => emit(
+        state.copyWith(
+          photoStatus: RegistrationPhotoStatus.framing,
+          message: failure.message,
+        ),
+      ),
+      (prepared) async {
+        final draft = state.draft.copyWith(fotoFile: File(prepared.path));
+        await _persist(draft);
+        final next = switch (prepared.plate) {
+          null => RegistrationPhotoStatus.unreadable,
+          _ when draft.lookupAttemptConsumed => RegistrationPhotoStatus.idle,
+          _ => RegistrationPhotoStatus.confirm,
+        };
+        emit(
+          state.copyWith(
+            draft: draft,
+            currentStep: next == RegistrationPhotoStatus.idle ? 1 : 0,
+            photoStatus: next,
+            detectedPlate: prepared.plate,
+            clearPhotoSelection: next == RegistrationPhotoStatus.idle,
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _onPhotoContinued(
+    RegistrationPhotoContinued event,
+    Emitter<VehicleRegistrationState> emit,
+  ) async {
+    if (state.currentStep != 0 ||
+        state.photoBusy ||
+        state.lookupStatus == RegistrationLookupStatus.loading) {
+      return;
+    }
+    final plate = state.detectedPlate;
+    emit(
+      state.copyWith(
+        currentStep: event.confirmPlate && plate != null ? 0 : 1,
+        photoStatus: RegistrationPhotoStatus.idle,
+        clearPhotoSelection: true,
+        clearMessage: true,
+      ),
+    );
+    if (event.confirmPlate && plate != null) await _lookupPlate(plate, emit);
+  }
+
   Future<void> _onStepBack(
     RegistrationStepBackPressed event,
     Emitter<VehicleRegistrationState> emit,
   ) async {
+    if (state.photoBusy ||
+        state.lookupStatus == RegistrationLookupStatus.loading ||
+        state.mechanicStatus == MechanicLookupStatus.loading ||
+        state.status == RegistrationStatus.loading) {
+      return;
+    }
     final previous = state.currentStep - 1;
     emit(state.copyWith(currentStep: previous < 0 ? 0 : previous));
   }

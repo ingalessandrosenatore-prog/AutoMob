@@ -88,5 +88,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Scatta una foto del veicolo e leggi la targa sul dispositivo.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Scegli una foto da associare al veicolo.</string>
 </dict>
 </plist>

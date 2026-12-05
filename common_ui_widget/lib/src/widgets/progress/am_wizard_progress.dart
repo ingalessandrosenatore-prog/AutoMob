@@ -59,21 +59,18 @@ class _AmWizardProgressState extends State<AmWizardProgress>
   }
 
   double _stepFraction(int index, int count) {
-    if (count <= 1) return 1.0;
-    if (index <= 0) return 0.18;
-    if (index >= count - 1) return 0.94;
-    return 0.18 + (0.94 - 0.18) * (index / (count - 1));
+    if (!widget.compact) return (index + 0.5) / count;
+    if (count <= 1) return 0.94;
+    return 0.18 + (0.94 - 0.18) * index / (count - 1);
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = AmThemeColors.of(context);
     final count = widget.steps.length;
-    final int clampedStep = widget.currentStep.clamp(0, math.max(0, count - 1));
+    if (count == 0) return const SizedBox.shrink();
+    final clampedStep = widget.currentStep.clamp(0, count - 1);
     final carFraction = _stepFraction(clampedStep, count);
-    final barPercent = count <= 1 || clampedStep >= count - 1
-        ? 1.0
-        : carFraction;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final outerPadding = widget.compact
         ? EdgeInsets.zero
@@ -114,25 +111,16 @@ class _AmWizardProgressState extends State<AmWizardProgress>
                         ? Duration.zero
                         : const Duration(milliseconds: 380),
                     curve: Curves.easeOutCubic,
-                    tween: Tween<double>(end: barPercent),
+                    tween: Tween<double>(end: carFraction),
                     builder: (context, animatedPercent, child) {
                       return AnimatedBuilder(
                         animation: _controller,
                         builder: (context, child) {
                           return LayoutBuilder(
                             builder: (context, constraints) {
-                              final slot = constraints.maxWidth / count;
-                              final inset = widget.compact ? 0.0 : slot / 2;
-                              final trackWidth = widget.compact
-                                  ? constraints.maxWidth
-                                  : constraints.maxWidth - slot;
+                              final trackWidth = constraints.maxWidth;
                               final carSize = widget.compact ? 24.0 : 28.0;
-                              final carTarget =
-                                  inset +
-                                  trackWidth *
-                                      (clampedStep >= count - 1
-                                          ? carFraction * animatedPercent
-                                          : animatedPercent);
+                              final carTarget = trackWidth * animatedPercent;
                               final clampedX = carTarget.clamp(
                                 carSize / 2,
                                 math.max(
@@ -145,12 +133,18 @@ class _AmWizardProgressState extends State<AmWizardProgress>
                                 children: [
                                   Positioned(
                                     top: paintTop,
-                                    left: inset,
+                                    left: 0,
                                     width: trackWidth,
                                     height: paintHeight,
                                     child: CustomPaint(
                                       painter: _ProgressPainter(
-                                        progress: animatedPercent,
+                                        progress:
+                                            widget.compact &&
+                                                animatedPercent >=
+                                                    stepFractions.last
+                                            ? 1
+                                            : animatedPercent,
+                                        compact: widget.compact,
                                         phase: _controller.value * math.pi * 2,
                                         color: widget.color,
                                         trackHeight: trackHeight,
@@ -228,6 +222,7 @@ class _ProgressPainter extends CustomPainter {
   final double trackHeight;
   final double dotRadius;
   final List<double> stepFractions;
+  final bool compact;
 
   const _ProgressPainter({
     required this.progress,
@@ -236,13 +231,21 @@ class _ProgressPainter extends CustomPainter {
     required this.trackHeight,
     required this.dotRadius,
     required this.stepFractions,
+    required this.compact,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     final cy = size.height / 2;
+    final trackStart = compact ? 0.0 : size.width * stepFractions.first;
+    final trackEnd = compact ? size.width : size.width * stepFractions.last;
     final trackRRect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(0, cy - trackHeight / 2, size.width, trackHeight),
+      Rect.fromLTRB(
+        trackStart,
+        cy - trackHeight / 2,
+        trackEnd,
+        cy + trackHeight / 2,
+      ),
       Radius.circular(trackHeight / 2),
     );
     var combinedPath = Path()..addRRect(trackRRect);
@@ -293,5 +296,7 @@ class _ProgressPainter extends CustomPainter {
       old.phase != phase ||
       old.color != color ||
       old.trackHeight != trackHeight ||
-      old.dotRadius != dotRadius;
+      old.dotRadius != dotRadius ||
+      old.compact != compact ||
+      old.stepFractions.length != stepFractions.length;
 }

@@ -142,7 +142,6 @@ class _AmTextFieldState extends State<AmTextField> {
               decoration: BoxDecoration(
                 color: colors.surface,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: colors.border, width: 1),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.05),
@@ -181,7 +180,19 @@ class _AmTextFieldState extends State<AmTextField> {
                     color: colors.textSecondary,
                     fontSize: 16,
                   ),
-                  border: InputBorder.none,
+                  filled: false,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(color: colors.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(color: colors.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(color: colors.accent),
+                  ),
                   suffixIcon: _suffix(obscured),
                   // Di default Flutter riserva 48x48 al suffixIcon (tap target
                   // minimo): con un box di altezza fissa (compatto) questo

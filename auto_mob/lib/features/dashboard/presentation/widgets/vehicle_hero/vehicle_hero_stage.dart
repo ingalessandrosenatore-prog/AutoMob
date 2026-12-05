@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_scene/scene.dart';
 
-import '../../../../vehicle/domain/entities/maintenance_kpi.dart';
 import '../../../../vehicle/domain/entities/vehicle_maintenance_setting.dart';
 import 'vehicle_hero_callout_card.dart';
 import 'vehicle_hero_callouts.dart';
@@ -18,13 +17,11 @@ class VehicleHeroStage extends StatefulWidget {
     required this.scene,
     required this.loading,
     required this.callouts,
-    required this.onKpiTap,
   });
 
   final VehicleHeroScene? scene;
   final bool loading;
   final List<VehicleHeroCallout> callouts;
-  final ValueChanged<MaintenanceKpi> onKpiTap;
 
   @override
   State<VehicleHeroStage> createState() => _VehicleHeroStageState();
@@ -122,7 +119,6 @@ class _VehicleHeroStageState extends State<VehicleHeroStage>
               callout: callouts[index],
               scale: scale,
               accent: colors[index],
-              onKpiTap: widget.onKpiTap,
             ),
         ];
         return SizedBox(

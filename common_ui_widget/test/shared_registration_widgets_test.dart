@@ -66,6 +66,33 @@ void main() {
     expect((surface.decoration as BoxDecoration).color, Colors.transparent);
   });
 
+  testWidgets('il cursore è centrato sulle cinque etichette del wizard', (
+    tester,
+  ) async {
+    const steps = ['Foto', 'Targa', 'Verifica', 'Meccanico', 'Lavori'];
+    for (final (index, label) in steps.indexed) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AmTheme.dark,
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 360,
+                child: AmWizardProgress(steps: steps, currentStep: index),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      final indicator = tester.getCenter(
+        find.byIcon(Icons.build_circle_outlined),
+      );
+      final caption = tester.getCenter(find.text(label));
+      expect(indicator.dx, closeTo(caption.dx, 0.01));
+    }
+  });
+
   testWidgets('il campo password cambia visibilita senza stato della pagina', (
     tester,
   ) async {

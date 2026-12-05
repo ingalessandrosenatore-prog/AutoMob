@@ -13,7 +13,6 @@ class VehicleHeroCalloutCard extends StatelessWidget {
     required this.callout,
     required this.scale,
     required this.accent,
-    required this.onKpiTap,
   });
 
   static double height(VehicleHeroCallout card, double scale) =>
@@ -22,7 +21,6 @@ class VehicleHeroCalloutCard extends StatelessWidget {
   final VehicleHeroCallout callout;
   final double scale;
   final Color accent;
-  final ValueChanged<MaintenanceKpi> onKpiTap;
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +40,6 @@ class VehicleHeroCalloutCard extends StatelessWidget {
         callout: callout,
         scale: scale,
         accent: accent,
-        onKpiTap: onKpiTap,
       ),
     );
   }
@@ -53,13 +50,11 @@ class _VehicleHeroCardContent extends StatelessWidget {
     required this.callout,
     required this.scale,
     required this.accent,
-    required this.onKpiTap,
   });
 
   final VehicleHeroCallout callout;
   final double scale;
   final Color accent;
-  final ValueChanged<MaintenanceKpi> onKpiTap;
 
   @override
   Widget build(BuildContext context) {
@@ -77,60 +72,50 @@ class _VehicleHeroCardContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: InkWell(
-            onTap: () => onKpiTap(kpi),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    height: 35 * scale,
-                    child: Row(
-                      children: [
-                        HugeIcon(icon: callout.icon, size: 15, color: accent),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                callout.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 12,
-                                  color: colors.textPrimary,
-                                ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: 35 * scale,
+                  child: Row(
+                    children: [
+                      HugeIcon(icon: callout.icon, size: 15, color: accent),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              callout.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12,
+                                color: colors.textPrimary,
                               ),
-                              Text(
-                                summary,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: colors.textSecondary,
-                                ),
+                            ),
+                            Text(
+                              summary,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: colors.textSecondary,
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  for (final row in kpi.components)
-                    if (callout.rotation case final rotation?
-                        when identical(row, kpi.components.last))
-                      InkWell(
-                        onTap: () => onKpiTap(rotation),
-                        child: _VehicleHeroComponentRow(row: row, scale: scale),
-                      )
-                    else
-                      _VehicleHeroComponentRow(row: row, scale: scale),
-                ],
-              ),
+                ),
+                for (final row in kpi.components)
+                  _VehicleHeroComponentRow(row: row, scale: scale),
+              ],
             ),
           ),
         ),

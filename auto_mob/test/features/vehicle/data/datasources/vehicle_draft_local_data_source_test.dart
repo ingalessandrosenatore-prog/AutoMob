@@ -41,6 +41,29 @@ void main() {
     return f;
   }
 
+  test(
+    'la bozza conserva il nuovo ritaglio e rimuove quello precedente',
+    () async {
+      final oldCrop = await File(
+        '${tempDir.path}/registration_crop.jpg',
+      ).writeAsString('camera');
+      final latestCrop = await File(
+        '${tempDir.path}/registration_crop_123.jpg',
+      ).writeAsString('gallery');
+
+      await dataSource.saveDraft(VehicleDraftModel(fotoFile: oldCrop));
+      await dataSource.saveDraft(VehicleDraftModel(fotoFile: latestCrop));
+
+      final restored = await dataSource.loadDraft();
+      expect(restored?.fotoFile?.path, latestCrop.path);
+      expect(await restored?.fotoFile?.readAsString(), 'gallery');
+      expect(await oldCrop.exists(), isFalse);
+
+      await dataSource.clearDraft();
+      expect(await latestCrop.exists(), isFalse);
+    },
+  );
+
   group('saveFoto + getFotoPath', () {
     test('scrive un file versionato e registra il nome in prefs', () async {
       final src = await sorgente('foto-1');

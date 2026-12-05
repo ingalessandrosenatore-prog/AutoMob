@@ -226,7 +226,7 @@ class WorkLogStepViewState extends State<WorkLogStepView> {
     return BlocListener<VehicleRegistrationBloc, VehicleRegistrationState>(
       listenWhen: (previous, current) =>
           previous.currentStep != current.currentStep &&
-          current.currentStep == 3,
+          current.currentStep == 4,
       listener: (context, state) => setState(() => _syncFromDraft(state)),
       child: AmEdgeBlur(
         child: SingleChildScrollView(

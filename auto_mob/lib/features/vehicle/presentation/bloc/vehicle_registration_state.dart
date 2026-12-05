@@ -1,11 +1,21 @@
 import 'package:equatable/equatable.dart';
 
+import '../../domain/entities/registration_photo.dart';
 import '../../domain/entities/vehicle_draft.dart';
 import '../../domain/failures/vehicle_lookup_failure.dart';
 
 enum RegistrationLookupStatus { idle, loading, complete, partial, failure }
 
 enum MechanicLookupStatus { idle, loading, found, notFound, failure }
+
+enum RegistrationPhotoStatus {
+  idle,
+  picking,
+  framing,
+  scanning,
+  confirm,
+  unreadable,
+}
 
 enum RegistrationStatus { idle, loading, completed, failure }
 
@@ -19,6 +29,18 @@ class VehicleRegistrationState extends Equatable {
   final String? message;
   final bool photoWarning;
 
+  final RegistrationPhotoStatus photoStatus;
+  final RegistrationPhoto? sourcePhoto;
+  final String? detectedPlate;
+
+  bool get photoBusy =>
+      photoStatus == RegistrationPhotoStatus.picking ||
+      photoStatus == RegistrationPhotoStatus.scanning;
+
+  bool get showsPhotoDialog =>
+      photoStatus == RegistrationPhotoStatus.confirm ||
+      photoStatus == RegistrationPhotoStatus.unreadable;
+
   static const int totalSteps = 5;
 
   const VehicleRegistrationState({
@@ -30,6 +52,9 @@ class VehicleRegistrationState extends Equatable {
     this.lookupFailure,
     this.message,
     this.photoWarning = false,
+    this.photoStatus = RegistrationPhotoStatus.idle,
+    this.sourcePhoto,
+    this.detectedPlate,
   });
 
   bool get isFirstStep => currentStep == 0;
@@ -46,6 +71,10 @@ class VehicleRegistrationState extends Equatable {
     String? message,
     bool clearMessage = false,
     bool? photoWarning,
+    RegistrationPhotoStatus? photoStatus,
+    RegistrationPhoto? sourcePhoto,
+    String? detectedPlate,
+    bool clearPhotoSelection = false,
   }) => VehicleRegistrationState(
     currentStep: currentStep ?? this.currentStep,
     draft: draft ?? this.draft,
@@ -57,6 +86,11 @@ class VehicleRegistrationState extends Equatable {
         : lookupFailure ?? this.lookupFailure,
     message: clearMessage ? null : message ?? this.message,
     photoWarning: photoWarning ?? this.photoWarning,
+    photoStatus: photoStatus ?? this.photoStatus,
+    sourcePhoto: clearPhotoSelection ? null : sourcePhoto ?? this.sourcePhoto,
+    detectedPlate: clearPhotoSelection
+        ? null
+        : detectedPlate ?? this.detectedPlate,
   );
 
   @override
@@ -69,5 +103,8 @@ class VehicleRegistrationState extends Equatable {
     lookupFailure,
     message,
     photoWarning,
+    photoStatus,
+    sourcePhoto,
+    detectedPlate,
   ];
 }

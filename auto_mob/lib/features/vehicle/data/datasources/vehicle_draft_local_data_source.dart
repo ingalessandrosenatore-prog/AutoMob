@@ -42,10 +42,14 @@ class VehicleDraftLocalDataSourceImpl implements VehicleDraftLocalDataSource {
   @override
   Future<void> saveDraft(VehicleDraftModel draft) async {
     try {
+      final previous = await _previousStagedPhoto();
       final json = jsonEncode(draft.toJson());
       final ok = await prefs.setString(_draftKey, json);
       if (!ok) {
         throw const CacheException('Salvataggio draft fallito');
+      }
+      if (previous?.path != draft.fotoFile?.path) {
+        await _deleteStagedPhoto(previous);
       }
     } on CacheException {
       rethrow;
@@ -69,9 +73,33 @@ class VehicleDraftLocalDataSourceImpl implements VehicleDraftLocalDataSource {
 
   @override
   Future<void> clearDraft() async {
+    final previous = await _previousStagedPhoto();
     final ok = await prefs.remove(_draftKey);
     if (!ok && prefs.containsKey(_draftKey)) {
       throw const CacheException('Eliminazione draft fallita');
+    }
+    await _deleteStagedPhoto(previous);
+  }
+
+  Future<File?> _previousStagedPhoto() async {
+    try {
+      return (await loadDraft())?.fotoFile;
+    } on CacheException {
+      return null;
+    }
+  }
+
+  Future<void> _deleteStagedPhoto(File? photo) async {
+    if (photo == null || photo.parent.path != dirPAth) return;
+    if (!RegExp(
+      r'^registration_crop(?:_[0-9]+)?\.jpg$',
+    ).hasMatch(photo.uri.pathSegments.last)) {
+      return;
+    }
+    try {
+      if (await photo.exists()) await photo.delete();
+    } on FileSystemException {
+      // The persisted draft still points at the replacement.
     }
   }
 
