@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/entities/vehicle_lookup_result.dart';
+import '../../domain/entities/vehicle_maintenance_edit.dart';
 import '../../domain/usecases/pick_registration_photo.dart';
 import '../../domain/usecases/prepare_registration_photo.dart';
 import '../../domain/entities/vehicle_draft.dart';
@@ -12,6 +13,7 @@ import '../../domain/usecases/lookup_mechanic_by_code.dart';
 import '../../domain/usecases/lookup_vehicle_by_plate.dart';
 import '../../domain/usecases/save_draft_step.dart';
 import '../../domain/usecases/save_vehicle.dart';
+import 'vehicle_edit_session.dart';
 import 'vehicle_registration_event.dart';
 import 'vehicle_registration_state.dart';
 
@@ -27,6 +29,10 @@ class VehicleRegistrationBloc
   final PickRegistrationPhoto pickRegistrationPhoto;
   final PrepareRegistrationPhoto prepareRegistrationPhoto;
 
+  final VehicleEditSession? editSession;
+
+  bool get isEditingVehicle => editSession != null;
+
   VehicleRegistrationBloc({
     required this.lookupVehicleByPlate,
     required this.lookupMechanicByCode,
@@ -36,7 +42,8 @@ class VehicleRegistrationBloc
     required this.saveVehicle,
     required this.pickRegistrationPhoto,
     required this.prepareRegistrationPhoto,
-  }) : super(const VehicleRegistrationState()) {
+    this.editSession,
+  }) : super(editSession?.initialState ?? const VehicleRegistrationState()) {
     on<RegistrationStarted>(_onStarted);
     on<MechanicStepSubmitted>(_onMechanicStep);
     on<RegistrationWithoutMechanicPressed>(_onWithoutMechanic);
@@ -276,7 +283,7 @@ class VehicleRegistrationBloc
         .toUpperCase();
     final plateChanged = normalized != null && normalized != state.draft.targa;
     final draft = state.draft.copyWith(
-      targa: normalized,
+      targa: editSession?.vehicle.plate ?? normalized,
       marca: event.marca,
       modello: event.modello,
       anno: event.anno,
@@ -285,8 +292,12 @@ class VehicleRegistrationBloc
       potenzaCv: event.potenzaCv,
       lookupId: plateChanged ? null : state.draft.lookupId,
     );
-    await _persist(draft);
-    emit(state.copyWith(draft: draft, currentStep: 3));
+    if (isEditingVehicle) {
+      emit(state.copyWith(draft: draft, currentStep: 4, clearMessage: true));
+    } else {
+      await _persist(draft);
+      emit(state.copyWith(draft: draft, currentStep: 3));
+    }
   }
 
   Future<void> _onWorkLogStep(
@@ -309,6 +320,33 @@ class VehicleRegistrationBloc
       intervalloInversioneGomme: event.intervalloInversioneGomme,
     );
     emit(state.copyWith(draft: draft, status: RegistrationStatus.loading));
+    if (editSession case final edit?) {
+      final result = await edit.updateDetails(
+        edit.vehicle.id,
+        (
+          brand: draft.marca!,
+          model: draft.modello!,
+          year: draft.anno!,
+          fuel: draft.carburante!,
+          displacementCc: draft.cilindrata,
+          powerCv: draft.potenzaCv,
+        ),
+        maintenance: VehicleMaintenanceEdit(
+          original: edit.initialState.draft,
+          updated: draft,
+        ),
+      );
+      result.fold(
+        (failure) => emit(
+          state.copyWith(
+            status: RegistrationStatus.failure,
+            message: failure.message,
+          ),
+        ),
+        (_) => emit(state.copyWith(status: RegistrationStatus.completed)),
+      );
+      return;
+    }
     await _persist(draft);
     final result = await saveVehicle(draft);
     await result.fold(
@@ -370,6 +408,36 @@ class VehicleRegistrationBloc
     if (state.photoStatus != RegistrationPhotoStatus.framing || photo == null) {
       return;
     }
+    if (editSession case final edit?) {
+      emit(
+        state.copyWith(
+          photoStatus: RegistrationPhotoStatus.saving,
+          clearMessage: true,
+        ),
+      );
+      final result = await edit.savePhoto(
+        edit.vehicle.plate,
+        photo,
+        event.crop,
+      );
+      result.fold(
+        (failure) => emit(
+          state.copyWith(
+            photoStatus: RegistrationPhotoStatus.framing,
+            message: failure.message,
+          ),
+        ),
+        (path) => emit(
+          state.copyWith(
+            draft: state.draft.copyWith(fotoFile: File(path)),
+            photoStatus: RegistrationPhotoStatus.idle,
+            clearPhotoSelection: true,
+            currentStep: 2,
+          ),
+        ),
+      );
+      return;
+    }
     emit(
       state.copyWith(
         photoStatus: RegistrationPhotoStatus.scanning,
@@ -414,6 +482,17 @@ class VehicleRegistrationBloc
         state.lookupStatus == RegistrationLookupStatus.loading) {
       return;
     }
+    if (isEditingVehicle) {
+      emit(
+        state.copyWith(
+          currentStep: 2,
+          photoStatus: RegistrationPhotoStatus.idle,
+          clearPhotoSelection: true,
+          clearMessage: true,
+        ),
+      );
+      return;
+    }
     final plate = state.detectedPlate;
     emit(
       state.copyWith(
@@ -436,7 +515,7 @@ class VehicleRegistrationBloc
         state.status == RegistrationStatus.loading) {
       return;
     }
-    final previous = state.currentStep - 1;
+    final previous = state.currentStep - (isEditingVehicle ? 2 : 1);
     emit(state.copyWith(currentStep: previous < 0 ? 0 : previous));
   }
 

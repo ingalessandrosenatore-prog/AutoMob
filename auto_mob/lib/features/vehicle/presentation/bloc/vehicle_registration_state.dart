@@ -13,6 +13,7 @@ enum RegistrationPhotoStatus {
   picking,
   framing,
   scanning,
+  saving,
   confirm,
   unreadable,
 }
@@ -35,7 +36,8 @@ class VehicleRegistrationState extends Equatable {
 
   bool get photoBusy =>
       photoStatus == RegistrationPhotoStatus.picking ||
-      photoStatus == RegistrationPhotoStatus.scanning;
+      photoStatus == RegistrationPhotoStatus.scanning ||
+      photoStatus == RegistrationPhotoStatus.saving;
 
   bool get showsPhotoDialog =>
       photoStatus == RegistrationPhotoStatus.confirm ||

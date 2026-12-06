@@ -42,6 +42,41 @@ void main() {
     );
   });
 
+  test(
+    'removal clears the local photo only after the remote delete succeeds',
+    () async {
+      when(
+        () => remote.removeVehicle(vehicleId: 'v1'),
+      ).thenAnswer((_) async {});
+      when(() => local.removeFoto('AB123CD')).thenAnswer((_) async {});
+
+      expect(
+        (await repository.removeVehicle(
+          vehicleId: 'v1',
+          plate: 'AB123CD',
+        )).isRight(),
+        isTrue,
+      );
+      verifyInOrder([
+        () => remote.removeVehicle(vehicleId: 'v1'),
+        () => local.removeFoto('AB123CD'),
+      ]);
+    },
+  );
+
+  test('a failed removal leaves the local photo available', () async {
+    when(
+      () => remote.removeVehicle(vehicleId: 'v1'),
+    ).thenThrow(const NetworkException());
+
+    final result = await repository.removeVehicle(
+      vehicleId: 'v1',
+      plate: 'AB123CD',
+    );
+    expect(result.getLeft().toNullable(), isA<NetworkFailure>());
+    verifyNever(() => local.removeFoto('AB123CD'));
+  });
+
   group('updateKm', () {
     test(
       'ritorna Right con i km salvati quando il datasource risponde',

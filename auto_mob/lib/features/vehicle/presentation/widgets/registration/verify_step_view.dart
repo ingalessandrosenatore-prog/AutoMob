@@ -18,13 +18,22 @@ import 'step_info_banner.dart';
 /// Il bottone "Continua" vive nella barra fissa della pagina root; questo
 /// widget espone [submit] tramite `GlobalKey<VerifyStepViewState>`.
 class VerifyStepView extends StatefulWidget {
-  const VerifyStepView({super.key});
+  const VerifyStepView({
+    super.key,
+    this.keepAlive = false,
+    this.viewportPadding = EdgeInsets.zero,
+  });
+
+  final EdgeInsets viewportPadding;
+
+  final bool keepAlive;
 
   @override
   State<VerifyStepView> createState() => VerifyStepViewState();
 }
 
-class VerifyStepViewState extends State<VerifyStepView> {
+class VerifyStepViewState extends State<VerifyStepView>
+    with AutomaticKeepAliveClientMixin<VerifyStepView> {
   final _modelloController = TextEditingController();
   final _cilindrataController = TextEditingController();
   final _potenzaController = TextEditingController();
@@ -35,12 +44,16 @@ class VerifyStepViewState extends State<VerifyStepView> {
   bool _editing = false;
 
   @override
+  bool get wantKeepAlive => widget.keepAlive;
+
+  @override
   void initState() {
     super.initState();
     // PageView puo' montare questo step sia prima sia dopo il passaggio a
     // Verifica. Inizializziamo quindi i controller anche dallo stato corrente,
     // senza affidarci soltanto al listener del cambio pagina.
-    _syncFromDraft(context.read<VehicleRegistrationBloc>().state);
+    final bloc = context.read<VehicleRegistrationBloc>();
+    _syncFromDraft(bloc.state);
   }
 
   @override
@@ -72,6 +85,7 @@ class VerifyStepViewState extends State<VerifyStepView> {
 
   void submit() {
     final bloc = context.read<VehicleRegistrationBloc>();
+    final editExisting = bloc.isEditingVehicle;
     final plateSource = _targaController.text.trim().isEmpty
         ? bloc.state.draft.targa ?? ''
         : _targaController.text;
@@ -79,13 +93,16 @@ class VerifyStepViewState extends State<VerifyStepView> {
         .replaceAll(RegExp(r'[^A-Za-z0-9]'), '')
         .toUpperCase();
     final valid =
-        RegExp(r'^[A-Z]{2}[0-9]{3}[A-Z]{2}$').hasMatch(plate) &&
+        (editExisting ||
+            RegExp(r'^[A-Z]{2}[0-9]{3}[A-Z]{2}$').hasMatch(plate)) &&
         (_marca?.isNotEmpty ?? false) &&
         _modelloController.text.trim().isNotEmpty &&
         _anno != null &&
         _carburante != null &&
-        int.tryParse(_cilindrataController.text) != null &&
-        int.tryParse(_potenzaController.text) != null;
+        (_cilindrataController.text.trim().isEmpty && editExisting ||
+            int.tryParse(_cilindrataController.text) != null) &&
+        (_potenzaController.text.trim().isEmpty && editExisting ||
+            int.tryParse(_potenzaController.text) != null);
     if (!valid) {
       showAmStatusDialog<void>(
         context,
@@ -121,9 +138,15 @@ class VerifyStepViewState extends State<VerifyStepView> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
+    final editExisting = context
+        .read<VehicleRegistrationBloc>()
+        .isEditingVehicle;
     return BlocConsumer<VehicleRegistrationBloc, VehicleRegistrationState>(
       listenWhen: (prev, curr) =>
-          prev.currentStep != curr.currentStep && curr.currentStep == 2,
+          prev.currentStep != curr.currentStep &&
+          curr.currentStep == 2 &&
+          (!editExisting || prev.currentStep == 4),
       listener: (context, state) => setState(() => _syncFromDraft(state)),
       buildWhen: (prev, curr) =>
           prev.draft != curr.draft || prev.lookupStatus != curr.lookupStatus,
@@ -131,203 +154,217 @@ class VerifyStepViewState extends State<VerifyStepView> {
         final colors = AmThemeColors.of(context);
         final isDark = Theme.of(context).brightness == Brightness.dark;
         final notFound = state.draft.datiInModifica;
-        return AmEdgeBlur(
-          child: SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.only(left: 24, right: 24, bottom: 24),
-            child: Column(
-              children: [
-                const SizedBox(height: 24),
-                Text(
-                  'Verifica il tuo veicolo',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: colors.textPrimary,
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                  ),
+        return SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding:
+              widget.viewportPadding +
+              const EdgeInsets.only(left: 24, right: 24, bottom: 24),
+          child: Column(
+            children: [
+              const SizedBox(height: 24),
+              Text(
+                editExisting ? 'Dati del veicolo' : 'Verifica il tuo veicolo',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: colors.textPrimary,
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  notFound
-                      ? 'Inserisci i dati del tuo veicolo.'
-                      : 'Controlla i dati del tuo veicolo.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: colors.textSecondary,
-                    fontSize: 13,
-                    height: 1.4,
-                  ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                editExisting
+                    ? 'Aggiorna i dati che vuoi correggere.'
+                    : notFound
+                    ? 'Inserisci i dati del tuo veicolo.'
+                    : 'Controlla i dati del tuo veicolo.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: colors.textSecondary,
+                  fontSize: 13,
+                  height: 1.4,
                 ),
-                const SizedBox(height: 20),
+              ),
+              const SizedBox(height: 20),
+              if (!editExisting)
                 const StepInfoBanner(
                   color: Color(0xFF4A90E2),
                   icon: HugeIcons.strokeRoundedAlertCircle,
                   text:
                       'Questi dati verranno salvati nella bozza e potrai correggerli tornando indietro.',
                 ),
-                const SizedBox(height: 20),
-                Container(
-                  key: const Key('verify-data-container'),
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
+              const SizedBox(height: 20),
+              Container(
+                key: const Key('verify-data-container'),
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: _editing
+                      ? colors.background
+                      : colors.cardBackground.withValues(
+                          alpha: isDark ? 0.17 : 0.1,
+                        ),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
                     color: _editing
-                        ? colors.background
-                        : colors.cardBackground.withValues(
-                            alpha: isDark ? 0.17 : 0.1,
-                          ),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: _editing
-                          ? colors.border
-                          : colors.cardBackground.withValues(alpha: 0.24),
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      if (_editing)
-                        Row(
-                          children: [
-                            AmTextField(
-                              label: 'Targa',
-                              placeholder: 'AA123AA',
-                              controller: _targaController,
-                              isRequired: true,
-                              obscureText: false,
-                              keyboardType: TextInputType.text,
-                              height: 52,
-                            ),
-                          ],
-                        )
-                      else
-                        _DataRow(
-                          label: 'Targa',
-                          value: state.draft.targa ?? '—',
-                        ),
-                      const SizedBox(height: 8),
-                      if (_editing) ...[
-                        Row(
-                          children: [
-                            AmDropdownSearch<String>(
-                              label: 'Brand',
-                              items: kMarcheAuto,
-                              itemLabelBuilder: (item) => item,
-                              value: _marca,
-                              onChanged: (val) => setState(() => _marca = val),
-                              placeholder: 'Seleziona...',
-                              isRequired: true,
-                              height: 52,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            AmTextField(
-                              label: 'Modello',
-                              placeholder: 'es. Golf VIII',
-                              controller: _modelloController,
-                              isRequired: true,
-                              obscureText: false,
-                              keyboardType: TextInputType.text,
-                              height: 52,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            AmTextField(
-                              label: 'Potenza (CV)',
-                              placeholder: 'es. 110',
-                              controller: _potenzaController,
-                              isRequired: true,
-                              obscureText: false,
-                              keyboardType: TextInputType.number,
-                              height: 52,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            AmDropdownSearch<String>(
-                              label: 'Anno',
-                              items: kAnniAuto,
-                              itemLabelBuilder: (item) => item,
-                              value: _anno,
-                              onChanged: (val) => setState(() => _anno = val),
-                              placeholder: 'Seleziona...',
-                              isRequired: true,
-                              height: 52,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            AmDropdownSearch<String>(
-                              label: 'Carburante',
-                              items: kTipiCarburante,
-                              itemLabelBuilder: (item) => item,
-                              value: _carburante,
-                              onChanged: (val) =>
-                                  setState(() => _carburante = val),
-                              placeholder: 'Seleziona...',
-                              isRequired: true,
-                              height: 52,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            AmTextField(
-                              label: 'Cilindrata',
-                              placeholder: 'es. 1242',
-                              controller: _cilindrataController,
-                              isRequired: false,
-                              obscureText: false,
-                              keyboardType: TextInputType.number,
-                              height: 52,
-                            ),
-                          ],
-                        ),
-                      ] else ...[
-                        _DataRow(label: 'Marca', value: _marca ?? '—'),
-                        const SizedBox(height: 8),
-                        _DataRow(
-                          label: 'Modello',
-                          value: _modelloController.text.isEmpty
-                              ? '—'
-                              : _modelloController.text,
-                        ),
-                        const SizedBox(height: 8),
-                        _DataRow(label: 'Anno', value: _anno ?? '—'),
-                        const SizedBox(height: 8),
-                        _DataRow(
-                          label: 'Carburante',
-                          value: _carburante ?? '—',
-                        ),
-                        const SizedBox(height: 8),
-                        _DataRow(
-                          label: 'Cilindrata',
-                          value: _cilindrataController.text.isEmpty
-                              ? '—'
-                              : '${_cilindrataController.text} cc',
-                        ),
-                        const SizedBox(height: 8),
-                        _DataRow(
-                          label: 'Potenza',
-                          value: _potenzaController.text.isEmpty
-                              ? '—'
-                              : '${_potenzaController.text} CV',
-                        ),
-                      ],
-                    ],
+                        ? colors.border
+                        : colors.cardBackground.withValues(alpha: 0.24),
                   ),
                 ),
-                const SizedBox(height: 8),
+                child: Column(
+                  children: [
+                    if (_editing && !editExisting)
+                      Row(
+                        children: [
+                          AmTextField(
+                            label: 'Targa',
+                            placeholder: 'AA123AA',
+                            controller: _targaController,
+                            isRequired: true,
+                            obscureText: false,
+                            keyboardType: TextInputType.text,
+                            height: 52,
+                          ),
+                        ],
+                      )
+                    else if (!editExisting)
+                      _DataRow(label: 'Targa', value: state.draft.targa ?? '—'),
+                    if (!editExisting) const SizedBox(height: 8),
+                    if (_editing) ...[
+                      Row(
+                        children: [
+                          AmDropdownSearch<String>(
+                            label: 'Brand',
+                            items: [
+                              if (_marca case final brand?
+                                  when !kMarcheAuto.contains(brand))
+                                brand,
+                              ...kMarcheAuto,
+                            ],
+                            itemLabelBuilder: (item) => item,
+                            value: _marca,
+                            onChanged: (val) => setState(() => _marca = val),
+                            placeholder: 'Seleziona...',
+                            isRequired: true,
+                            height: 52,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          AmTextField(
+                            label: 'Modello',
+                            placeholder: 'es. Golf VIII',
+                            controller: _modelloController,
+                            isRequired: true,
+                            obscureText: false,
+                            keyboardType: TextInputType.text,
+                            height: 52,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          AmTextField(
+                            label: 'Potenza (CV)',
+                            placeholder: 'es. 110',
+                            controller: _potenzaController,
+                            isRequired: !editExisting,
+                            obscureText: false,
+                            keyboardType: TextInputType.number,
+                            height: 52,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          AmDropdownSearch<String>(
+                            label: 'Anno',
+                            items: [
+                              if (_anno case final year?
+                                  when !kAnniAuto.contains(year))
+                                year,
+                              ...kAnniAuto,
+                            ],
+                            itemLabelBuilder: (item) => item,
+                            value: _anno,
+                            onChanged: (val) => setState(() => _anno = val),
+                            placeholder: 'Seleziona...',
+                            isRequired: true,
+                            height: 52,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          AmDropdownSearch<String>(
+                            label: 'Carburante',
+                            items: [
+                              if (_carburante case final fuel?
+                                  when !kTipiCarburante.contains(fuel))
+                                fuel,
+                              ...kTipiCarburante,
+                            ],
+                            itemLabelBuilder: (item) => item,
+                            value: _carburante,
+                            onChanged: (val) =>
+                                setState(() => _carburante = val),
+                            placeholder: 'Seleziona...',
+                            isRequired: true,
+                            height: 52,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          AmTextField(
+                            label: 'Cilindrata',
+                            placeholder: 'es. 1242',
+                            controller: _cilindrataController,
+                            isRequired: false,
+                            obscureText: false,
+                            keyboardType: TextInputType.number,
+                            height: 52,
+                          ),
+                        ],
+                      ),
+                    ] else ...[
+                      _DataRow(label: 'Marca', value: _marca ?? '—'),
+                      const SizedBox(height: 8),
+                      _DataRow(
+                        label: 'Modello',
+                        value: _modelloController.text.isEmpty
+                            ? '—'
+                            : _modelloController.text,
+                      ),
+                      const SizedBox(height: 8),
+                      _DataRow(label: 'Anno', value: _anno ?? '—'),
+                      const SizedBox(height: 8),
+                      _DataRow(label: 'Carburante', value: _carburante ?? '—'),
+                      const SizedBox(height: 8),
+                      _DataRow(
+                        label: 'Cilindrata',
+                        value: _cilindrataController.text.isEmpty
+                            ? '—'
+                            : '${_cilindrataController.text} cc',
+                      ),
+                      const SizedBox(height: 8),
+                      _DataRow(
+                        label: 'Potenza',
+                        value: _potenzaController.text.isEmpty
+                            ? '—'
+                            : '${_potenzaController.text} CV',
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              if (!editExisting)
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton.icon(
@@ -345,8 +382,7 @@ class VerifyStepViewState extends State<VerifyStepView> {
                     ),
                   ),
                 ),
-              ],
-            ),
+            ],
           ),
         );
       },

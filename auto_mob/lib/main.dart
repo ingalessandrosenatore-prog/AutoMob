@@ -13,7 +13,6 @@ import 'package:auto_mob_v1/core/theme/am_theme_mode.dart';
 import 'package:auto_mob_v1/core/theme/theme_cubit.dart';
 import 'package:auto_mob_v1/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:auto_mob_v1/features/auth/presentation/bloc/auth_state.dart';
-import 'package:auto_mob_v1/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:auto_mob_v1/features/notifications/data/datasources/firebase_bootstrap.dart';
 import 'package:auto_mob_v1/features/notifications/presentation/services/notification_message_coordinator.dart';
 import 'package:auto_mob_v1/features/vehicle/presentation/bloc/add_vehicle_bloc.dart';
@@ -79,11 +78,7 @@ class AutoMobApp extends StatelessWidget {
       // Lo storico condiviso usa una factory ed e' chiuso dalla sua route.
       // Il logout passa da AuthLoading, quindi conta solo lo stato corrente.
       child: BlocListener<AuthBloc, AuthState>(
-        listenWhen: (_, current) =>
-            current is AuthLoggedOut || current is AuthUnauthenticated,
-        listener: (_, _) {
-          di.sl.resetLazySingleton<DashboardBloc>();
-        },
+        listener: (_, state) => AppRouter.dashboardStartup.onAuthState(state),
         child: BlocBuilder<ThemeCubit, AmThemeMode>(
           builder: (context, themeMode) => MaterialApp.router(
             title: 'AutoMob',

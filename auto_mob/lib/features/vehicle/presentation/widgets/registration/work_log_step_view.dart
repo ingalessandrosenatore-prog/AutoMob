@@ -34,13 +34,24 @@ DateTime? _parseData(String text) {
 /// Il bottone "Continua" vive nella barra fissa della pagina root; questo
 /// widget espone [submit] tramite `GlobalKey<WorkLogStepViewState>`.
 class WorkLogStepView extends StatefulWidget {
-  const WorkLogStepView({super.key});
+  const WorkLogStepView({
+    super.key,
+    this.editingExistingVehicle = false,
+    this.viewportPadding = EdgeInsets.zero,
+  });
+
+  final EdgeInsets viewportPadding;
+
+  final bool editingExistingVehicle;
 
   @override
   State<WorkLogStepView> createState() => WorkLogStepViewState();
 }
 
-class WorkLogStepViewState extends State<WorkLogStepView> {
+class WorkLogStepViewState extends State<WorkLogStepView>
+    with AutomaticKeepAliveClientMixin<WorkLogStepView> {
+  @override
+  bool get wantKeepAlive => widget.editingExistingVehicle;
   final _kmAttualiController = TextEditingController();
   final _kmTagliandoController = TextEditingController();
   final _maintenanceFields = RegistrationMaintenanceFields();
@@ -65,27 +76,28 @@ class WorkLogStepViewState extends State<WorkLogStepView> {
 
   void _syncFromDraft(VehicleRegistrationState state) {
     final draft = state.draft;
+    final defaultMileage = widget.editingExistingVehicle
+        ? ''
+        : MaintenanceDefaults.initialKm.toString();
     _maintenanceFields.load(draft);
     _kmAttualiController.text =
         (draft.kmAttuali ?? MaintenanceDefaults.initialKm).toString();
     _kmTagliandoController.text = draft.kmUltimoTagliando?.toString() ?? '';
     _kmDistribuzioneController.text =
-        (draft.kmUltimaDistribuzione ?? MaintenanceDefaults.initialKm)
-            .toString();
+        draft.kmUltimaDistribuzione?.toString() ?? defaultMileage;
     _intervalloDistribuzioneController.text =
         (draft.intervalloUltimaDistribuzione ??
                 MaintenanceDefaults.distribuzioneIntervalKm)
             .toString();
     _revisioneDateController.text = _dateText(draft.prossimarevisione);
     _kmCambioGommeController.text =
-        (draft.kmUltimoCambioGomme ?? MaintenanceDefaults.initialKm).toString();
+        draft.kmUltimoCambioGomme?.toString() ?? defaultMileage;
     _intervalloCambioController.text =
         (draft.intervalloCambioGomme ??
                 MaintenanceDefaults.tireChangeIntervalKm)
             .toString();
     _kmInversioneController.text =
-        (draft.kmUltimaInversioneGomme ?? MaintenanceDefaults.initialKm)
-            .toString();
+        draft.kmUltimaInversioneGomme?.toString() ?? defaultMileage;
     _intervalloInversioneController.text =
         (draft.intervalloInversioneGomme ??
                 MaintenanceDefaults.tireRotationIntervalKm)
@@ -136,13 +148,15 @@ class WorkLogStepViewState extends State<WorkLogStepView> {
       tagliandoKm: kmTagliando,
     );
     final kmAttuali = _kmAttuali;
-    if (_bloccato ||
-        (kmAttuali != null &&
-            maintenanceSettings.any(
-              (setting) =>
-                  setting.lastKm != null &&
-                  (setting.lastKm! < 0 || setting.lastKm! > kmAttuali),
-            ))) {
+    if (kmAttuali == null ||
+        kmAttuali < 0 ||
+        _bloccato ||
+        maintenanceSettings.any(
+          (setting) => switch (setting.lastKm) {
+            final km? => km < 0 || km > kmAttuali,
+            _ => false,
+          },
+        )) {
       setState(() {});
       showAmStatusDialog<void>(
         context,
@@ -217,6 +231,7 @@ class WorkLogStepViewState extends State<WorkLogStepView> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final colors = AmThemeColors.of(context);
     final tagInfo = _kmInfo(_kmTagliandoController);
     final distInfo = _kmInfo(_kmDistribuzioneController);
@@ -225,207 +240,209 @@ class WorkLogStepViewState extends State<WorkLogStepView> {
 
     return BlocListener<VehicleRegistrationBloc, VehicleRegistrationState>(
       listenWhen: (previous, current) =>
+          !widget.editingExistingVehicle &&
           previous.currentStep != current.currentStep &&
           current.currentStep == 4,
       listener: (context, state) => setState(() => _syncFromDraft(state)),
-      child: AmEdgeBlur(
-        child: SingleChildScrollView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.only(left: 24, right: 24, bottom: 24),
-          child: Column(
-            children: [
-              const SizedBox(height: 24),
-              const StepInfoBanner(
-                color: Color(0xFF4A90E2),
-                icon: HugeIcons.strokeRoundedTools,
-                text:
-                    'Inserisci gli ultimi lavori svolti per calcolare le prossime scadenze.',
-              ),
-              const SizedBox(height: 20),
-              MaintenanceSectionCard(
-                icon: HugeIcons.strokeRoundedDashboardSpeed02,
-                title: 'Km attuali',
-                iconColor: colors.accent,
-                uppercaseTitle: true,
-                children: [
-                  Row(
-                    children: [
-                      AmTextField(
-                        label: 'Chilometri attuali',
-                        placeholder: '85000',
-                        controller: _kmAttualiController,
-                        isRequired: true,
-                        obscureText: false,
-                        keyboardType: TextInputType.number,
-                        onChanged: (_) => setState(() {}),
-                        height: 52,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              MaintenanceSectionCard(
-                icon: HugeIcons.strokeRoundedTools,
-                title: 'Ultimo tagliando',
-                iconColor: colors.accent,
-                uppercaseTitle: true,
-                children: [
-                  Row(
-                    children: [
-                      AmTextField(
-                        label: 'Km effettuato',
-                        placeholder: '45000',
-                        controller: _kmTagliandoController,
-                        isRequired: false,
-                        obscureText: false,
-                        keyboardType: TextInputType.number,
-                        onChanged: (_) => setState(() {}),
-                        errorText: tagInfo?.text,
-                        errorColor: (tagInfo?.error ?? false)
-                            ? const Color(0xFFFF453A)
-                            : const Color(0x99FF453A),
-                        height: 52,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  for (final field
-                      in RegistrationMaintenanceFields.tagliando) ...[
-                    RegistrationMaintenanceField(
-                      field: field,
-                      fields: _maintenanceFields,
+      child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding:
+            widget.viewportPadding +
+            const EdgeInsets.only(left: 24, right: 24, bottom: 24),
+        child: Column(
+          children: [
+            const SizedBox(height: 24),
+            StepInfoBanner(
+              color: const Color(0xFF4A90E2),
+              icon: HugeIcons.strokeRoundedTools,
+              text: widget.editingExistingVehicle
+                  ? 'Controlla chilometri, intervalli e lavori già salvati.'
+                  : 'Inserisci gli ultimi lavori svolti per calcolare le prossime scadenze.',
+            ),
+            const SizedBox(height: 20),
+            MaintenanceSectionCard(
+              icon: HugeIcons.strokeRoundedDashboardSpeed02,
+              title: 'Km attuali',
+              iconColor: colors.accent,
+              uppercaseTitle: true,
+              children: [
+                Row(
+                  children: [
+                    AmTextField(
+                      label: 'Chilometri attuali',
+                      placeholder: '85000',
+                      controller: _kmAttualiController,
+                      isRequired: true,
+                      obscureText: false,
+                      keyboardType: TextInputType.number,
+                      onChanged: (_) => setState(() {}),
+                      height: 52,
                     ),
-                    if (field != RegistrationMaintenanceFields.tagliando.last)
-                      const SizedBox(height: 12),
                   ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            MaintenanceSectionCard(
+              icon: HugeIcons.strokeRoundedTools,
+              title: 'Ultimo tagliando',
+              iconColor: colors.accent,
+              uppercaseTitle: true,
+              children: [
+                Row(
+                  children: [
+                    AmTextField(
+                      label: 'Km effettuato',
+                      placeholder: '45000',
+                      controller: _kmTagliandoController,
+                      isRequired: false,
+                      obscureText: false,
+                      keyboardType: TextInputType.number,
+                      onChanged: (_) => setState(() {}),
+                      errorText: tagInfo?.text,
+                      errorColor: (tagInfo?.error ?? false)
+                          ? const Color(0xFFFF453A)
+                          : const Color(0x99FF453A),
+                      height: 52,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                for (final field
+                    in RegistrationMaintenanceFields.tagliando) ...[
+                  RegistrationMaintenanceField(
+                    field: field,
+                    fields: _maintenanceFields,
+                  ),
+                  if (field != RegistrationMaintenanceFields.tagliando.last)
+                    const SizedBox(height: 12),
                 ],
-              ),
-              const SizedBox(height: 20),
-              MaintenanceSectionCard(
-                // Nessun corrispettivo diretto trovato in HugeIcons 1.1.7.
-                icon: Icons.link,
-                title: 'Distribuzione / Cinghia',
-                iconColor: colors.accent,
-                uppercaseTitle: true,
-                iconWidget: AmEngineIcon(size: 18, color: colors.accent),
-                children: [
-                  Row(
-                    children: [
-                      AmTextField(
-                        label: 'Effettuato a km',
-                        placeholder: '130000',
-                        controller: _kmDistribuzioneController,
-                        isRequired: false,
-                        obscureText: false,
-                        keyboardType: TextInputType.number,
-                        onChanged: (_) => setState(() {}),
-                        errorText: distInfo?.text,
-                        errorColor: (distInfo?.error ?? false)
-                            ? const Color(0xFFFF453A)
-                            : const Color(0x99FF453A),
-                        height: 52,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  MaintenanceIntervalField(
-                    controller: _intervalloDistribuzioneController,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              MaintenanceSectionCard(
-                icon: HugeIcons.strokeRoundedCalendar01,
-                title: 'Revisione',
-                iconColor: colors.accent,
-                uppercaseTitle: true,
-                children: [
-                  Row(
-                    children: [
-                      AmDatePickerField(
-                        label: 'Prossima revisione',
-                        placeholder: 'gg/mm/aaaa',
-                        controller: _revisioneDateController,
-                        isRequired: false,
-                        height: 52,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              MaintenanceSectionCard(
-                icon: HugeIcons.strokeRoundedTire,
-                title: 'Cambio gomme',
-                iconColor: colors.accent,
-                uppercaseTitle: true,
-                children: [
-                  Row(
-                    children: [
-                      AmTextField(
-                        label: 'Ultimo cambio (km)',
-                        placeholder: '38000',
-                        controller: _kmCambioGommeController,
-                        isRequired: false,
-                        obscureText: false,
-                        keyboardType: TextInputType.number,
-                        onChanged: (_) => setState(() {}),
-                        errorText: cambioInfo?.text,
-                        errorColor: (cambioInfo?.error ?? false)
-                            ? const Color(0xFFFF453A)
-                            : const Color(0x99FF453A),
-                        height: 52,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  MaintenanceIntervalField(
-                    controller: _intervalloCambioController,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              MaintenanceSectionCard(
-                icon: HugeIcons.strokeRoundedCurvyLeftRightDirection,
-                title: 'Inversione gomme',
-                iconColor: colors.accent,
-                uppercaseTitle: true,
-                children: [
-                  Row(
-                    children: [
-                      AmTextField(
-                        label: 'Ultima inversione (km)',
-                        placeholder: '40000',
-                        controller: _kmInversioneController,
-                        isRequired: false,
-                        obscureText: false,
-                        keyboardType: TextInputType.number,
-                        onChanged: (_) => setState(() {}),
-                        errorText: inversioneInfo?.text,
-                        errorColor: (inversioneInfo?.error ?? false)
-                            ? const Color(0xFFFF453A)
-                            : const Color(0x99FF453A),
-                        height: 52,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  MaintenanceIntervalField(
-                    controller: _intervalloInversioneController,
-                  ),
-                ],
-              ),
-              RegistrationAdditionalMaintenance(
-                fields: _maintenanceFields,
-                fuel: context
-                    .read<VehicleRegistrationBloc>()
-                    .state
-                    .draft
-                    .carburante,
-              ),
-            ],
-          ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            MaintenanceSectionCard(
+              // Nessun corrispettivo diretto trovato in HugeIcons 1.1.7.
+              icon: Icons.link,
+              title: 'Distribuzione / Cinghia',
+              iconColor: colors.accent,
+              uppercaseTitle: true,
+              iconWidget: AmEngineIcon(size: 18, color: colors.accent),
+              children: [
+                Row(
+                  children: [
+                    AmTextField(
+                      label: 'Effettuato a km',
+                      placeholder: '130000',
+                      controller: _kmDistribuzioneController,
+                      isRequired: false,
+                      obscureText: false,
+                      keyboardType: TextInputType.number,
+                      onChanged: (_) => setState(() {}),
+                      errorText: distInfo?.text,
+                      errorColor: (distInfo?.error ?? false)
+                          ? const Color(0xFFFF453A)
+                          : const Color(0x99FF453A),
+                      height: 52,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                MaintenanceIntervalField(
+                  controller: _intervalloDistribuzioneController,
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            MaintenanceSectionCard(
+              icon: HugeIcons.strokeRoundedCalendar01,
+              title: 'Revisione',
+              iconColor: colors.accent,
+              uppercaseTitle: true,
+              children: [
+                Row(
+                  children: [
+                    AmDatePickerField(
+                      label: 'Prossima revisione',
+                      placeholder: 'gg/mm/aaaa',
+                      controller: _revisioneDateController,
+                      isRequired: false,
+                      height: 52,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            MaintenanceSectionCard(
+              icon: HugeIcons.strokeRoundedTire,
+              title: 'Cambio gomme',
+              iconColor: colors.accent,
+              uppercaseTitle: true,
+              children: [
+                Row(
+                  children: [
+                    AmTextField(
+                      label: 'Ultimo cambio (km)',
+                      placeholder: '38000',
+                      controller: _kmCambioGommeController,
+                      isRequired: false,
+                      obscureText: false,
+                      keyboardType: TextInputType.number,
+                      onChanged: (_) => setState(() {}),
+                      errorText: cambioInfo?.text,
+                      errorColor: (cambioInfo?.error ?? false)
+                          ? const Color(0xFFFF453A)
+                          : const Color(0x99FF453A),
+                      height: 52,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                MaintenanceIntervalField(
+                  controller: _intervalloCambioController,
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            MaintenanceSectionCard(
+              icon: HugeIcons.strokeRoundedCurvyLeftRightDirection,
+              title: 'Inversione gomme',
+              iconColor: colors.accent,
+              uppercaseTitle: true,
+              children: [
+                Row(
+                  children: [
+                    AmTextField(
+                      label: 'Ultima inversione (km)',
+                      placeholder: '40000',
+                      controller: _kmInversioneController,
+                      isRequired: false,
+                      obscureText: false,
+                      keyboardType: TextInputType.number,
+                      onChanged: (_) => setState(() {}),
+                      errorText: inversioneInfo?.text,
+                      errorColor: (inversioneInfo?.error ?? false)
+                          ? const Color(0xFFFF453A)
+                          : const Color(0x99FF453A),
+                      height: 52,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                MaintenanceIntervalField(
+                  controller: _intervalloInversioneController,
+                ),
+              ],
+            ),
+            RegistrationAdditionalMaintenance(
+              fields: _maintenanceFields,
+              fuel: context
+                  .read<VehicleRegistrationBloc>()
+                  .state
+                  .draft
+                  .carburante,
+            ),
+          ],
         ),
       ),
     );

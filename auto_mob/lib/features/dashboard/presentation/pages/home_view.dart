@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:auto_mob_v1/core/config/performance_flags.dart';
 import 'package:auto_mob_v1/core/router/app_session_actions.dart';
@@ -8,12 +7,13 @@ import 'package:auto_mob_v1/core/widgets/refresh/am_sliver_app_bar_delegate.dart
 import 'package:auto_mob_v1/core/widgets/refresh/am_wheel_refresh_indicator.dart';
 import 'package:auto_mob_v1/features/auth/domain/entities/app_user.dart';
 import 'package:auto_mob_v1/features/vehicle/domain/entities/maintenance_kpi.dart';
+import 'package:auto_mob_v1/features/vehicle/domain/entities/vehicle.dart';
+import 'package:auto_mob_v1/features/vehicle/domain/entities/vehicle_edit_result.dart';
 import 'package:common_ui_widget/common_ui_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:oc_liquid_glass/oc_liquid_glass.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 
@@ -96,6 +96,29 @@ class _HomeViewBodyState extends State<_HomeViewBody>
     }
   }
 
+  Future<void> _manageVehicle(Vehicle vehicle, {required bool remove}) async {
+    final bloc = context.read<DashboardBloc>();
+    if (remove) {
+      final removed = await context.pushNamed<bool>(
+        'rimuovi_veicolo',
+        extra: vehicle,
+      );
+      if (removed == true && !bloc.isClosed) {
+        bloc.add(DashboardVehicleRemoved(vehicle.id));
+      }
+      return;
+    }
+    final result = await context.pushNamed<VehicleEditResult>(
+      'modifica_veicolo',
+      extra: vehicle,
+    );
+    if (result == null || bloc.isClosed) return;
+    if (result.photoPath case final photoPath?) {
+      bloc.add(DashboardVehiclePhotoChanged(vehicle.id, photoPath));
+    }
+    if (result.detailsChanged) bloc.add(DashboardRefreshRequested());
+  }
+
   @override
   void initState() {
     super.initState();
@@ -128,10 +151,7 @@ class _HomeViewBodyState extends State<_HomeViewBody>
       // Home: in quel caso eseguiamo qui gli effetti iniziali, compresa la
       // richiesta del permesso notifiche.
       if (s is DashboardLoaded) {
-        if (!_selectInitialVehicle(s)) {
-          _syncVehiclePage(s.index);
-        }
-        _checkNotificationPrompt(s);
+        _onStateForDialogs(context, s);
       }
     });
   }
@@ -758,45 +778,22 @@ class _HomeViewBodyState extends State<_HomeViewBody>
                                                                 );
                                                               }
                                                             },
-                                                      onEditPhotoTap:
+                                                      onEditVehicleTap:
                                                           v.isPlaceholder
                                                           ? null
-                                                          : () async {
-                                                              final dashboardBloc =
-                                                                  context
-                                                                      .read<
-                                                                        DashboardBloc
-                                                                      >();
-                                                              final picker =
-                                                                  ImagePicker();
-                                                              final picked = await picker.pickImage(
-                                                                source:
-                                                                    ImageSource
-                                                                        .gallery,
-                                                                // Ridimensiona/ricomprime a
-                                                                // monte (nativo): una foto card
-                                                                // 2:1 non ha bisogno di 12MP,
-                                                                // ed evita decode enormi sul
-                                                                // main isolate.
-                                                                maxWidth: 1280,
-                                                                maxHeight: 1280,
-                                                                imageQuality:
-                                                                    80,
-                                                              );
-                                                              if (picked ==
-                                                                  null) {
-                                                                return;
-                                                              }
-                                                              dashboardBloc.add(
-                                                                VehiclePhotoUpdateRequested(
-                                                                  targa:
-                                                                      v.plate,
-                                                                  foto: File(
-                                                                    picked.path,
-                                                                  ),
+                                                          : () =>
+                                                                _manageVehicle(
+                                                                  v,
+                                                                  remove: false,
                                                                 ),
-                                                              );
-                                                            },
+                                                      onRemoveVehicleTap:
+                                                          v.isPlaceholder
+                                                          ? null
+                                                          : () =>
+                                                                _manageVehicle(
+                                                                  v,
+                                                                  remove: true,
+                                                                ),
                                                     ),
                                                   );
                                                 },

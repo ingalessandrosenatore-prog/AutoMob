@@ -201,7 +201,7 @@ void main() {
   testWidgets('il trigger edit non mantiene un liquid glass nella card', (
     tester,
   ) async {
-    await _pumpCard(tester);
+    await _pumpCard(tester, onEditVehicleTap: () {}, onRemoveVehicleTap: () {});
 
     final editPull = tester.widget<AmPullDownLG>(find.byType(AmPullDownLG));
     expect(editPull.liquidGlassEnabled, isFalse);
@@ -254,6 +254,8 @@ Color? _revisionStatusColor(WidgetTester tester) {
 Future<void> _pumpCard(
   WidgetTester tester, {
   VoidCallback? onKmTap,
+  VoidCallback? onEditVehicleTap,
+  VoidCallback? onRemoveVehicleTap,
   VoidCallback? onRevisionTap,
   DateTime? nextRevisionDate,
   bool revisionUnavailable = false,
@@ -284,6 +286,8 @@ Future<void> _pumpCard(
                 : nextRevisionDate ?? DateTime(2027, 4, 17),
             referenceDate: DateTime(2026, 7, 20),
             onKmTap: onKmTap,
+            onEditVehicleTap: onEditVehicleTap,
+            onRemoveVehicleTap: onRemoveVehicleTap,
             onRevisionTap: onRevisionTap,
           ),
         ),

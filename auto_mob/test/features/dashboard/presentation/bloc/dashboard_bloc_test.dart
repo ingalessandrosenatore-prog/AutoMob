@@ -220,6 +220,46 @@ void main() {
   final tVehicle3 = vehicleFixture(id: 'v3');
 
   test(
+    'the edited photo is visible immediately and survives an older refresh',
+    () async {
+      final old = tVehicle1.copyWith(fotoPath: '/tmp/old.jpg');
+      when(() => getVehicles()).thenAnswer((_) async => Right([old]));
+      when(() => computeKpis(any())).thenReturn(tKpis);
+      final bloc = buildBloc();
+      addTearDown(bloc.close);
+      final loaded = bloc.stream.firstWhere((s) => s is DashboardLoaded);
+      bloc.add(LoadDashboardData());
+      await loaded;
+
+      final response = Completer<Either<Failure, List<Vehicle>>>();
+      when(() => getVehicles()).thenAnswer((_) => response.future);
+      final refreshing = bloc.stream.firstWhere(
+        (s) => s is DashboardLoaded && s.isRefreshing,
+      );
+      bloc.add(DashboardRefreshRequested());
+      await refreshing;
+
+      final updated = bloc.stream.firstWhere(
+        (s) =>
+            s is DashboardLoaded &&
+            s.vehicles.single.fotoPath == '/tmp/new.jpg',
+      );
+      bloc.add(DashboardVehiclePhotoChanged(old.id, '/tmp/new.jpg'));
+      await updated;
+      expect((bloc.state as DashboardLoaded).isRefreshing, isTrue);
+
+      final refreshed = bloc.stream.firstWhere(
+        (s) => s is DashboardLoaded && !s.isRefreshing,
+      );
+      response.complete(Right([old]));
+      expect(
+        (await refreshed as DashboardLoaded).vehicles.single.fotoPath,
+        '/tmp/new.jpg',
+      );
+    },
+  );
+
+  test(
     'refresh preserva officina per identità e cambio selezione durante la rete',
     () async {
       const a = MechanicSummary(id: 'a', code: 'a', businessName: 'A');

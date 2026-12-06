@@ -5,6 +5,8 @@ import 'package:fpdart/fpdart.dart';
 import '../../../../core/error/exceptions/exception.dart';
 import '../../../../core/error/exceptions/exceptions.dart';
 import '../../domain/entities/vehicle.dart';
+import '../../domain/entities/vehicle_details.dart';
+import '../../domain/entities/vehicle_maintenance_edit.dart';
 import '../../domain/entities/vehicle_draft.dart';
 import '../../domain/entities/vehicle_save_outcome.dart';
 import '../../domain/entities/mechanic_summary.dart';
@@ -22,6 +24,56 @@ class VehicleRepositoryImpl implements VehicleRepository {
     required this.localDataSource,
     required this.remoteDataSource,
   });
+
+  @override
+  Future<Either<Failure, void>> updateDetails({
+    required String vehicleId,
+    required VehicleDetails details,
+    VehicleMaintenanceEdit? maintenance,
+  }) => _mutate(
+    () => remoteDataSource.updateDetails(
+      vehicleId: vehicleId,
+      details: details,
+      maintenance: maintenance,
+    ),
+  );
+
+  @override
+  Future<Either<Failure, void>> removeVehicle({
+    required String vehicleId,
+    required String plate,
+  }) async {
+    final result = await _mutate(
+      () => remoteDataSource.removeVehicle(vehicleId: vehicleId),
+    );
+    if (result.isRight()) {
+      try {
+        await localDataSource.removeFoto(plate);
+      } catch (_) {
+        // Remote removal succeeded. Local cleanup is best effort.
+      }
+    }
+    return result;
+  }
+
+  Future<Either<Failure, void>> _mutate(
+    Future<void> Function() operation,
+  ) async {
+    try {
+      await operation();
+      return const Right(null);
+    } on NetworkException {
+      return const Left(NetworkFailure());
+    } on VehicleDataSourceException catch (error) {
+      return Left(switch (error.code) {
+        '40001' => BusinessRuleFailure(error.message),
+        '22023' => ValidationFailure(error.message),
+        _ => const ServerFailure(),
+      });
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
 
   @override
   Future<Either<Failure, void>> saveDraftStep(VehicleDraft draft) async {

@@ -1,3 +1,9 @@
+import '../../features/vehicle/domain/entities/vehicle.dart';
+import '../../features/vehicle/domain/usecases/update_vehicle_details.dart';
+import '../../features/vehicle/domain/usecases/save_cropped_vehicle_photo.dart';
+import '../../features/vehicle/domain/usecases/remove_vehicle.dart';
+import '../../features/vehicle/presentation/bloc/vehicle_edit_session.dart';
+import '../../features/vehicle/presentation/bloc/vehicle_removal_cubit.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../features/vehicle/data/datasources/registration_photo_data_source.dart';
@@ -99,6 +105,25 @@ import '../../features/future_work/presentation/bloc/future_work_report_cubit.da
 // WorkLog
 
 final sl = GetIt.instance;
+
+VehicleRegistrationBloc createVehicleRegistrationBloc([Vehicle? vehicle]) =>
+    VehicleRegistrationBloc(
+      lookupVehicleByPlate: sl(),
+      lookupMechanicByCode: sl(),
+      saveDraftStep: sl(),
+      loadVehicleDraft: sl(),
+      clearVehicleDraft: sl(),
+      saveVehicle: sl(),
+      pickRegistrationPhoto: sl(),
+      prepareRegistrationPhoto: sl(),
+      editSession: vehicle == null
+          ? null
+          : VehicleEditSession(
+              vehicle: vehicle,
+              updateDetails: sl(),
+              savePhoto: sl(),
+            ),
+    );
 
 Future<void> init({bool firebaseAvailable = false}) async {
   await _initSupabase();
@@ -313,6 +338,7 @@ Future<void> _initVehicle() async {
         const RegistrationPlateOcrDataSource(),
         cartellaFoto,
       ),
+      sl(),
     ),
   );
   sl.registerLazySingleton(() => PickRegistrationPhoto(sl()));
@@ -320,16 +346,13 @@ Future<void> _initVehicle() async {
 
   // Registrazione veicolo.
   sl.registerFactory<VehicleRegistrationBloc>(
-    () => VehicleRegistrationBloc(
-      lookupVehicleByPlate: sl(),
-      lookupMechanicByCode: sl(),
-      saveDraftStep: sl(),
-      loadVehicleDraft: sl(),
-      clearVehicleDraft: sl(),
-      saveVehicle: sl(),
-      pickRegistrationPhoto: sl(),
-      prepareRegistrationPhoto: sl(),
-    ),
+    () => createVehicleRegistrationBloc(),
+  );
+  sl.registerLazySingleton(() => UpdateVehicleDetails(sl()));
+  sl.registerLazySingleton(() => SaveCroppedVehiclePhoto(sl()));
+  sl.registerLazySingleton(() => RemoveVehicle(sl()));
+  sl.registerFactoryParam<VehicleRemovalCubit, Vehicle, void>(
+    (vehicle, _) => VehicleRemovalCubit(sl(), vehicle),
   );
   sl.registerLazySingleton<LookupVehicleByPlate>(
     () => LookupVehicleByPlate(sl()),

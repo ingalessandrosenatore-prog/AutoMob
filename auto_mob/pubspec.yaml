@@ -81,6 +81,7 @@ dependencies:
   hugeicons: ^1.1.7
   google_mlkit_text_recognition: 0.15.1
   image: ^4.10.1
+  lottie: ^3.8.2
 
 dev_dependencies:
   flutter_test:
@@ -113,6 +114,7 @@ flutter:
     - lib/assets/images/
     - lib/assets/icons/
     - lib/assets/mascot/
+    - lib/assets/animations/automob_splash_lottie.json
 
   # To add assets to your application, add an assets section, like this:
   # assets:

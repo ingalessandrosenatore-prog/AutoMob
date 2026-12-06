@@ -33,6 +33,24 @@ class WorkshopPageChanged extends DashboardEvent {
 /// refresh invece di far comparire il pop-up di caricamento a tutto schermo.
 class DashboardRefreshRequested extends DashboardEvent {}
 
+class DashboardVehiclePhotoChanged extends DashboardEvent {
+  DashboardVehiclePhotoChanged(this.vehicleId, this.path);
+
+  final String vehicleId;
+  final String path;
+
+  @override
+  List<Object?> get props => [vehicleId, path];
+}
+
+class DashboardVehicleRemoved extends DashboardEvent {
+  DashboardVehicleRemoved(this.vehicleId);
+  final String vehicleId;
+
+  @override
+  List<Object?> get props => [vehicleId];
+}
+
 /// Richiesta di aggiornare la foto del veicolo (menu "MODIFICA FOTO" sulla
 /// card veicolo). Ricarica la dashboard al termine se il salvataggio riesce.
 class VehiclePhotoUpdateRequested extends DashboardEvent {

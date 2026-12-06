@@ -1,3 +1,7 @@
+import '../../features/vehicle/domain/entities/vehicle.dart';
+import '../../features/vehicle/presentation/bloc/vehicle_removal_cubit.dart';
+import '../../features/vehicle/domain/entities/vehicle_edit_result.dart';
+import '../../features/vehicle/presentation/pages/vehicle_removal_page.dart';
 import '../../features/vehicle/presentation/bloc/vehicle_registration_bloc.dart';
 import '../../features/vehicle/presentation/bloc/vehicle_registration_event.dart';
 import '../../features/auth/presentation/pages/google_registration_page.dart';
@@ -36,6 +40,8 @@ import '../types/enum_pop_up.dart';
 import '../di/injection_container.dart' as di;
 import 'am_transition_page.dart';
 import 'go_router_refresh_stream.dart';
+import 'dashboard_startup.dart';
+import '../../features/dashboard/presentation/bloc/dashboard_state.dart';
 import 'shell_scaffold.dart';
 
 class AppRouter {
@@ -44,12 +50,21 @@ class AppRouter {
   // Istanza unica dell'AuthBloc (registrato come lazy singleton nel DI):
   // e' la sorgente di verita' per capire dove mandare l'utente.
   static final AuthBloc _auth = di.sl<AuthBloc>();
+  static final dashboardStartup = DashboardStartup(
+    () => di.sl<DashboardBloc>(),
+    reset: () => di.sl.resetLazySingleton<DashboardBloc>(),
+  );
+  static final _startupAnimationFinished = ValueNotifier(false);
 
   static final GoRouter router = GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: '/splash',
     // Ogni cambio di stato dell'auth fa rivalutare la `redirect`.
-    refreshListenable: GoRouterRefreshStream(_auth.stream),
+    refreshListenable: Listenable.merge([
+      GoRouterRefreshStream(_auth.stream),
+      _startupAnimationFinished,
+      dashboardStartup,
+    ]),
     redirect: _guard,
     routes: [
       GoRoute(
@@ -59,7 +74,28 @@ class AppRouter {
       GoRoute(
         path: '/splash',
         name: 'splash',
-        builder: (context, state) => const SplashScreen(),
+        builder: (context, state) => ListenableBuilder(
+          listenable: Listenable.merge([
+            dashboardStartup,
+            _startupAnimationFinished,
+          ]),
+          builder: (context, _) {
+            final dashboard = dashboardStartup.state;
+            final feedback =
+                _startupAnimationFinished.value &&
+                _auth.state is AuthAuthenticated;
+            return SplashScreen(
+              onAnimationFinished: () => _startupAnimationFinished.value = true,
+              checkSession: _auth.state is AuthInitial,
+              playIntro: !_startupAnimationFinished.value,
+              waiting: feedback && dashboard is! DashboardError,
+              error: feedback && dashboard is DashboardError
+                  ? dashboard.message
+                  : null,
+              onRetry: dashboardStartup.retry,
+            );
+          },
+        ),
       ),
       GoRoute(
         path: '/login',
@@ -181,6 +217,37 @@ class AppRouter {
             create: (_) =>
                 di.sl<VehicleRegistrationBloc>()..add(RegistrationStarted()),
             child: const VehicleRegistrationPage(),
+          ),
+        ),
+      ),
+
+      GoRoute(
+        path: '/modifica-veicolo',
+        name: 'modifica_veicolo',
+        redirect: (context, state) => state.extra is Vehicle ? null : '/home',
+        pageBuilder: (context, state) => AmFadeThroughPage<VehicleEditResult>(
+          key: state.pageKey,
+          child: BlocProvider(
+            create: (_) =>
+                di.createVehicleRegistrationBloc(state.extra! as Vehicle),
+            child: const VehicleRegistrationPage(),
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/rimuovi-veicolo',
+        name: 'rimuovi_veicolo',
+        redirect: (context, state) => state.extra is Vehicle ? null : '/home',
+        pageBuilder: (context, state) => CustomTransitionPage<bool>(
+          key: state.pageKey,
+          opaque: false,
+          barrierColor: Colors.black54,
+          transitionsBuilder: (_, animation, _, child) =>
+              FadeTransition(opacity: animation, child: child),
+          child: BlocProvider(
+            create: (_) =>
+                di.sl<VehicleRemovalCubit>(param1: state.extra! as Vehicle),
+            child: const VehicleRemovalPage(),
           ),
         ),
       ),
@@ -346,20 +413,33 @@ class AppRouter {
     }
     await WidgetsBinding.instance.endOfFrame;
 
-    final category = data['type']?.toString();
-    if (category == 'maintenance_kpi') {
-      router.go('/lavori');
-      return;
-    }
-
+    final works = data['type'] == 'maintenance_kpi';
     final vehicleId = data['vehicle_id']?.toString();
-    if (vehicleId == null || vehicleId.isEmpty) {
-      router.go('/home');
+    final selectedVehicle = vehicleId == null || vehicleId.isEmpty
+        ? null
+        : vehicleId;
+    final destination = works
+        ? '/lavori'
+        : Uri(
+            path: '/home',
+            queryParameters: {'vehicleId': ?selectedVehicle},
+          ).toString();
+
+    if (router.routeInformationProvider.value.uri.path == '/splash' &&
+        (!_startupAnimationFinished.value ||
+            dashboardStartup.state is! DashboardLoaded)) {
+      router.go(
+        Uri(
+          path: '/splash',
+          queryParameters: {
+            if (works) 'works': '1',
+            'vehicleId': ?selectedVehicle,
+          },
+        ).toString(),
+      );
       return;
     }
-    router.go(
-      Uri(path: '/home', queryParameters: {'vehicleId': vehicleId}).toString(),
-    );
+    router.go(destination);
   }
 
   /// In foreground FCM non mostra automaticamente il banner su Android.
@@ -387,6 +467,9 @@ class AppRouter {
     final atVerification = loc == '/verify-email';
     final atSplash = loc == '/splash';
 
+    // Auth starts on the first frame; both auth and the intro must be ready.
+    if (atSplash && !_startupAnimationFinished.value) return null;
+
     // Stati transitori: non forzo nulla. All'avvio resto sullo splash
     // (initialLocation), durante un login/logout resto sulla pagina
     // corrente che mostra spinner/errore via BlocBuilder.
@@ -406,7 +489,17 @@ class AppRouter {
 
     // Autenticato: se sono ancora su splash/login/registration vado a home.
     if (s is AuthAuthenticated) {
-      return (atSplash || atAuth || atVerification) ? '/home' : null;
+      final loaded = dashboardStartup.state is DashboardLoaded;
+      if (atSplash) {
+        if (!loaded) return null;
+        final params = state.uri.queryParameters;
+        if (params['works'] == '1') return '/lavori';
+        return Uri(
+          path: '/home',
+          queryParameters: {'vehicleId': ?params['vehicleId']},
+        ).toString();
+      }
+      return (atAuth || atVerification) ? (loaded ? '/home' : '/splash') : null;
     }
 
     // Non autenticato (AuthUnauthenticated / AuthLoggedOut):

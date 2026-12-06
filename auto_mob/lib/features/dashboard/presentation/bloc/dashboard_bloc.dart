@@ -50,8 +50,10 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
       }
       add(DashboardRefreshRequested());
     });
-    on<LoadDashboardData>(_onLoadDashboardData);
+    on<LoadDashboardData>(_onLoadDashboardData, transformer: droppable());
     on<DashboardPageChanged>(_onVehicleChange);
+    on<DashboardVehicleRemoved>(_onVehicleRemoved);
+    on<DashboardVehiclePhotoChanged>(_onVehiclePhotoChanged);
     on<WorkshopPageChanged>(_onWorkshopChange);
     on<DashboardCostPeriodChanged>(_onCostPeriodChange);
     on<VehiclePhotoUpdateRequested>(_onVehiclePhotoUpdateRequested);
@@ -101,6 +103,64 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
     );
   }
 
+  // An older request may return after a confirmed deletion.
+  final _removedIds = <String>{};
+  // A refresh begun before the edit can return with the old local photo path.
+  final _editedPhotoPaths = <String, String>{};
+
+  List<Vehicle> _visibleVehicles(List<Vehicle> vehicles) {
+    final visible = vehicles
+        .where((vehicle) => !_removedIds.contains(vehicle.id))
+        .map((vehicle) {
+          final path = _editedPhotoPaths[vehicle.id];
+          return path == null ? vehicle : vehicle.copyWith(fotoPath: path);
+        })
+        .toList();
+    return visible.isEmpty ? [Vehicle.placeholder()] : visible;
+  }
+
+  void _onVehiclePhotoChanged(
+    DashboardVehiclePhotoChanged event,
+    Emitter<DashboardState> emit,
+  ) {
+    _editedPhotoPaths[event.vehicleId] = event.path;
+    final current = state;
+    if (current is! DashboardLoaded) return;
+    emit(current.copyWith(vehicles: _visibleVehicles(current.vehicles)));
+  }
+
+  void _onVehicleRemoved(
+    DashboardVehicleRemoved event,
+    Emitter<DashboardState> emit,
+  ) {
+    _removedIds.add(event.vehicleId);
+    _editedPhotoPaths.remove(event.vehicleId);
+    final current = state;
+    if (current is! DashboardLoaded) return;
+    final vehicles = _visibleVehicles(current.vehicles);
+    final index = _selectedIndexAfterReload(current, vehicles);
+    final selected = vehicles[index];
+    emit(
+      current.copyWith(
+        vehicles: vehicles,
+        index: index,
+        kpis: computeKpis(selected),
+        maintenanceCostCents: calculateMaintenanceCost(
+          selected,
+          current.costPeriod,
+        ),
+        fuelCostCents: getFuelCostForPeriod(selected, current.costPeriod),
+        futureWorksByVehicleId: Map.of(current.futureWorksByVehicleId)
+          ..remove(event.vehicleId),
+        workshopMascotsByVehicleId: assignWorkshopMascots(vehicles),
+        workshopIndexByVehicleId: _workshopIndexesAfterReload(
+          current,
+          vehicles,
+        ),
+      ),
+    );
+  }
+
   Future<void> _onLoadDashboardData(
     LoadDashboardData event,
     Emitter<DashboardState> emit,
@@ -121,8 +181,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
       return;
     }
 
-    final vehicles = vehiclesResult.toNullable()!;
-    final lista = vehicles.isEmpty ? [Vehicle.placeholder()] : vehicles;
+    final lista = _visibleVehicles(vehiclesResult.toNullable()!);
     emit(
       DashboardLoaded(
         vehicles: lista,
@@ -173,8 +232,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
       return;
     }
 
-    final vehicles = vehiclesResult.toNullable()!;
-    final lista = vehicles.isEmpty ? [Vehicle.placeholder()] : vehicles;
+    final lista = _visibleVehicles(vehiclesResult.toNullable()!);
     final selectedIndex = _selectedIndexAfterReload(latest, lista);
     emit(
       DashboardLoaded(
@@ -251,7 +309,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
             ),
           ),
           (vehicles) {
-            final lista = vehicles.isEmpty ? [Vehicle.placeholder()] : vehicles;
+            final lista = _visibleVehicles(vehicles);
             final idx = _selectedIndexAfterReload(current, lista);
             emit(
               DashboardLoaded(
@@ -286,7 +344,9 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
     Emitter<DashboardState> emit,
   ) {
     final currentState = state;
-    if (currentState is DashboardLoaded) {
+    if (currentState is DashboardLoaded &&
+        event.newIndex >= 0 &&
+        event.newIndex < currentState.vehicles.length) {
       final veicoloSelezionato = currentState.vehicles[event.newIndex];
       // Cambiando veicolo ricalcolo i suoi KPI.
       emit(

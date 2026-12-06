@@ -38,9 +38,8 @@ class CardAuto extends StatelessWidget {
   /// Tap sul box Revisione apre il pop-up di aggiornamento scadenza.
   final VoidCallback? onRevisionTap;
 
-  /// Voce "MODIFICA FOTO" del pull-down sulla matita -> apre il picker e
-  /// salva la nuova foto del veicolo.
-  final VoidCallback? onEditPhotoTap;
+  final VoidCallback? onEditVehicleTap;
+  final VoidCallback? onRemoveVehicleTap;
 
   const CardAuto({
     super.key,
@@ -58,7 +57,8 @@ class CardAuto extends StatelessWidget {
     this.referenceDate,
     this.onKmTap,
     this.onRevisionTap,
-    this.onEditPhotoTap,
+    this.onEditVehicleTap,
+    this.onRemoveVehicleTap,
   });
 
   @override
@@ -90,10 +90,7 @@ class CardAuto extends StatelessWidget {
               offset: Offset(0, 2),
             )
           : null,
-      // larghezza = larghezza del MENU che si apre (non della matita, che si
-      // dimensiona sul contenuto). A 60 la voce "MODIFICA FOTO" andava in
-      // overflow (~32px): serve spazio per icona + padding + testo.
-      larghezza: 210,
+      larghezza: AmControlMetrics.pullDownWidth,
       buttonIcons: HugeIcons.strokeRoundedEdit01,
       buttonIconsSize: 18,
       iconColor: colors.textPrimary,
@@ -103,18 +100,28 @@ class CardAuto extends StatelessWidget {
       liquidGlassEnabled: false,
       popupLiquidGlassEnabled: kHeavyEffects,
       children: [
-        ItemMorphPopUp(
-          icon: HugeIcons.strokeRoundedAlbum02,
-          text: "MODIFICA FOTO",
-          onTap: onEditPhotoTap ?? () {},
-
-          iconSize: AmControlMetrics.pullDownIconSize,
-          iconColor: colors.info,
-          textColor: colors.textPrimary,
-          textSize: 14,
-          textWeight: FontWeight.w600,
-          iconsWheight: FontWeight.w900,
-        ),
+        if (onEditVehicleTap != null)
+          ItemMorphPopUp(
+            icon: HugeIcons.strokeRoundedEdit01,
+            text: 'Modifica veicolo',
+            onTap: onEditVehicleTap!,
+            iconSize: AmControlMetrics.pullDownIconSize,
+            iconColor: colors.info,
+            textColor: colors.textPrimary,
+            textSize: 14,
+            textWeight: FontWeight.w600,
+          ),
+        if (onRemoveVehicleTap != null)
+          ItemMorphPopUp(
+            icon: HugeIcons.strokeRoundedDelete02,
+            text: 'Rimuovi veicolo',
+            onTap: onRemoveVehicleTap!,
+            iconSize: AmControlMetrics.pullDownIconSize,
+            iconColor: colors.danger,
+            textColor: colors.danger,
+            textSize: 14,
+            textWeight: FontWeight.w600,
+          ),
       ],
     );
 
@@ -160,7 +167,9 @@ class CardAuto extends StatelessWidget {
                             ),
                             child: _VehicleImage(immaginePath: immaginePath),
                           ),
-                          Positioned(top: 12, right: 12, child: editPull),
+                          if (onEditVehicleTap != null ||
+                              onRemoveVehicleTap != null)
+                            Positioned(top: 12, right: 12, child: editPull),
                         ],
                       ),
                       _VehicleInfoPanel(

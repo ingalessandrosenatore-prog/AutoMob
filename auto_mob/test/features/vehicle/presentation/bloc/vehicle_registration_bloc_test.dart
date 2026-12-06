@@ -1,3 +1,10 @@
+import 'package:auto_mob_v1/features/vehicle/domain/entities/vehicle_details.dart';
+import 'package:auto_mob_v1/features/vehicle/domain/entities/vehicle_maintenance_edit.dart';
+import 'package:auto_mob_v1/features/vehicle/domain/usecases/update_vehicle_details.dart';
+import 'package:auto_mob_v1/features/vehicle/domain/usecases/save_cropped_vehicle_photo.dart';
+import 'package:auto_mob_v1/features/vehicle/presentation/bloc/vehicle_edit_session.dart';
+
+import '../../../../fixtures/fixtures.dart';
 import 'package:auto_mob_v1/features/vehicle/domain/repositories/registration_photo_repository.dart';
 import 'package:auto_mob_v1/features/vehicle/domain/usecases/pick_registration_photo.dart';
 import 'package:auto_mob_v1/features/vehicle/domain/usecases/prepare_registration_photo.dart';
@@ -31,6 +38,8 @@ class MockClearDraft extends Mock implements ClearVehicleDraft {}
 
 class MockSaveVehicle extends Mock implements SaveVehicle {}
 
+class MockUpdateVehicleDetails extends Mock implements UpdateVehicleDetails {}
+
 class MockRegistrationPhotoRepository extends Mock
     implements RegistrationPhotoRepository {}
 
@@ -43,7 +52,24 @@ void main() {
   late MockClearDraft clearDraft;
   late MockSaveVehicle saveVehicle;
 
-  setUpAll(() => registerFallbackValue(const VehicleDraft()));
+  setUpAll(() {
+    registerFallbackValue(const VehicleDraft());
+    registerFallbackValue(
+      VehicleMaintenanceEdit(
+        original: const VehicleDraft(),
+        updated: const VehicleDraft(),
+      ),
+    );
+    const VehicleDetails details = (
+      brand: 'Fiat',
+      model: 'Panda',
+      year: 2020,
+      fuel: 'benzina',
+      displacementCc: null,
+      powerCv: null,
+    );
+    registerFallbackValue(details);
+  });
 
   setUp(() {
     lookupVehicle = MockLookupVehicle();
@@ -57,15 +83,74 @@ void main() {
     when(() => clearDraft()).thenAnswer((_) async => const Right(null));
   });
 
-  VehicleRegistrationBloc buildBloc() => VehicleRegistrationBloc(
-    lookupVehicleByPlate: lookupVehicle,
-    lookupMechanicByCode: lookupMechanic,
-    saveDraftStep: saveDraft,
-    loadVehicleDraft: loadDraft,
-    clearVehicleDraft: clearDraft,
-    saveVehicle: saveVehicle,
-    pickRegistrationPhoto: PickRegistrationPhoto(photoRepository),
-    prepareRegistrationPhoto: PrepareRegistrationPhoto(photoRepository),
+  VehicleRegistrationBloc buildBloc({VehicleEditSession? editSession}) =>
+      VehicleRegistrationBloc(
+        lookupVehicleByPlate: lookupVehicle,
+        lookupMechanicByCode: lookupMechanic,
+        saveDraftStep: saveDraft,
+        loadVehicleDraft: loadDraft,
+        clearVehicleDraft: clearDraft,
+        saveVehicle: saveVehicle,
+        pickRegistrationPhoto: PickRegistrationPhoto(photoRepository),
+        prepareRegistrationPhoto: PrepareRegistrationPhoto(photoRepository),
+        editSession: editSession,
+      );
+
+  test(
+    'edit keeps the changes local until the Lavori step saves the existing vehicle',
+    () async {
+      final update = MockUpdateVehicleDetails();
+      final vehicle = vehicleFixture(id: 'existing');
+      when(
+        () => update('existing', any(), maintenance: any(named: 'maintenance')),
+      ).thenAnswer((_) async => const Right(null));
+      final bloc = buildBloc(
+        editSession: VehicleEditSession(
+          vehicle: vehicle,
+          updateDetails: update,
+          savePhoto: SaveCroppedVehiclePhoto(photoRepository),
+        ),
+      );
+      addTearDown(bloc.close);
+      expect(bloc.state.currentStep, 0);
+      expect(bloc.state.draft.kmAttuali, vehicle.kmCurrent);
+
+      final details = bloc.stream.firstWhere((s) => s.currentStep == 2);
+      bloc.add(RegistrationPhotoContinued());
+      await details;
+      final works = bloc.stream.firstWhere((s) => s.currentStep == 4);
+      bloc.add(
+        VerifyStepSubmitted(
+          targa: 'ZZ999ZZ',
+          marca: 'Fiat',
+          modello: 'Panda',
+          anno: 2020,
+          carburante: 'Benzina',
+        ),
+      );
+      await works;
+      expect(bloc.state.draft.targa, vehicle.plate);
+      verifyZeroInteractions(update);
+
+      final done = bloc.stream.firstWhere(
+        (s) => s.status == RegistrationStatus.completed,
+      );
+      bloc.add(WorkLogStepSubmitted(kmAttuali: vehicle.kmCurrent + 100));
+      await done;
+      final maintenance =
+          verify(
+                () => update(
+                  'existing',
+                  any(),
+                  maintenance: captureAny(named: 'maintenance'),
+                ),
+              ).captured.single
+              as VehicleMaintenanceEdit;
+      expect(maintenance.original.kmAttuali, vehicle.kmCurrent);
+      expect(maintenance.updated.kmAttuali, vehicle.kmCurrent + 100);
+      verifyZeroInteractions(saveVehicle);
+      verifyNever(() => saveDraft(any()));
+    },
   );
 
   const source = (path: 'full.jpg', width: 4000, height: 3000);

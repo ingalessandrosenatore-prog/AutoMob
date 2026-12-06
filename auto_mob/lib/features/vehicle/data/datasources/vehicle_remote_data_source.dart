@@ -6,10 +6,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/error/exceptions/exceptions.dart';
 
 import '../../domain/entities/vehicle_draft.dart';
+import '../../domain/entities/vehicle_details.dart';
+import '../../domain/entities/vehicle_maintenance_edit.dart';
 import '../../domain/entities/mechanic_summary.dart';
 import '../../domain/entities/maintenance_defaults.dart';
 import '../../domain/entities/fuel_expense_draft.dart';
 import '../models/vehicle_model.dart';
+import '../models/vehicle_maintenance_edit_payload.dart';
 
 abstract class VehicleRemoteDataSource {
   /// Salva il veicolo (anagrafica) + lavori iniziali in modo ATOMICO,
@@ -20,6 +23,13 @@ abstract class VehicleRemoteDataSource {
 
   /// Lista veicoli accessibili dall'utente corrente (RLS filtra per owner_id).
   Future<List<VehicleModel>> getVehicles();
+
+  Future<void> updateDetails({
+    required String vehicleId,
+    required VehicleDetails details,
+    VehicleMaintenanceEdit? maintenance,
+  });
+  Future<void> removeVehicle({required String vehicleId});
 
   Future<MechanicSummary> connectMechanic({
     required String vehicleId,
@@ -67,6 +77,66 @@ class VehicleRemoteDataSourceImpl implements VehicleRemoteDataSource {
     if (fuel.contains('diesel')) return 'diesel';
     if (fuel.contains('benzina')) return 'benzina';
     return fuel;
+  }
+
+  @override
+  Future<void> updateDetails({
+    required String vehicleId,
+    required VehicleDetails details,
+    VehicleMaintenanceEdit? maintenance,
+  }) async {
+    final owner = owner_id;
+    if (owner == null) throw const ServerException('Utente non autenticato');
+    try {
+      final fields = <String, Object?>{
+        'brand': details.brand.trim().toLowerCase(),
+        'model': details.model.trim().toLowerCase(),
+        'year': details.year,
+        'fuel': normalizeFuel(details.fuel),
+        'displacement_cc': details.displacementCc,
+        'power_cv': details.powerCv,
+      };
+      if (maintenance != null) {
+        await supabaseClient.rpc(
+          'aggiorna_veicolo_con_manutenzione',
+          params: {
+            'p_vehicle_id': vehicleId,
+            'p_payload': vehicleMaintenanceEditPayload(fields, maintenance),
+          },
+        );
+      } else {
+        await supabaseClient
+            .from('vehicles')
+            .update(fields)
+            .eq('id', vehicleId)
+            .eq('owner_id', owner)
+            .select('id')
+            .single();
+      }
+    } on PostgrestException catch (error) {
+      throw VehicleDataSourceException(error.message, code: error.code);
+    } on SocketException {
+      throw const NetworkException();
+    }
+  }
+
+  @override
+  Future<void> removeVehicle({required String vehicleId}) async {
+    final owner = owner_id;
+    if (owner == null) throw const ServerException('Utente non autenticato');
+    try {
+      await supabaseClient
+          .from('vehicles')
+          .delete()
+          .eq('id', vehicleId)
+          .eq('owner_id', owner)
+          .select('id')
+          .single();
+    } on PostgrestException catch (error) {
+      throw VehicleDataSourceException(error.message, code: error.code);
+    } on SocketException {
+      throw const NetworkException();
+    }
   }
 
   @override

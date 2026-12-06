@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -15,6 +13,8 @@ import '../widgets/registration/photo_step_view.dart';
 import '../widgets/registration/plate_step_view.dart';
 import '../widgets/registration/verify_step_view.dart';
 import '../widgets/registration/vehicle_registration_close_dialog.dart';
+import '../widgets/registration/vehicle_registration_footer.dart';
+import '../widgets/registration/vehicle_registration_scaffold.dart';
 import '../widgets/registration/work_log_step_view.dart';
 
 const _stepLabels = ['Foto', 'Targa', 'Verifica', 'Meccanico', 'Lavori'];
@@ -30,16 +30,7 @@ class VehicleRegistrationPage extends StatelessWidget {
   const VehicleRegistrationPage({super.key, this.onClose});
 
   @override
-  Widget build(BuildContext context) {
-    final colors = AmThemeColors.of(context);
-    return Scaffold(
-      backgroundColor: colors.background,
-      // La tastiera non deve spostare la bottom bar: l'inset viene
-      // applicato esclusivamente al PageView in _RegistrationBody.
-      resizeToAvoidBottomInset: false,
-      body: _RegistrationBody(onClose: onClose),
-    );
-  }
+  Widget build(BuildContext context) => _RegistrationBody(onClose: onClose);
 }
 
 class _RegistrationBody extends StatefulWidget {
@@ -54,10 +45,23 @@ class _RegistrationBody extends StatefulWidget {
 class _RegistrationBodyState extends State<_RegistrationBody> {
   late final PageController _pageController;
 
+  bool get _editing => context.read<VehicleRegistrationBloc>().isEditingVehicle;
+  List<String> get _labels =>
+      _editing ? const ['Foto', 'Dati', 'Lavori'] : _stepLabels;
+  int _pageFor(int step) => _editing ? step ~/ 2 : step;
+
   void _closeNow({bool success = false}) {
     final onClose = widget.onClose;
     if (onClose != null) {
       onClose();
+    } else if (context.read<VehicleRegistrationBloc>().editSession
+        case final edit?) {
+      final state = context.read<VehicleRegistrationBloc>().state;
+      final photoPath = state.draft.fotoFile?.path;
+      context.pop((
+        detailsChanged: success,
+        photoPath: photoPath == edit.vehicle.fotoPath ? null : photoPath,
+      ));
     } else {
       context.pop(success);
     }
@@ -70,6 +74,10 @@ class _RegistrationBodyState extends State<_RegistrationBody> {
         bloc.state.mechanicStatus == MechanicLookupStatus.loading ||
         bloc.state.status == RegistrationStatus.loading ||
         bloc.state.showsPhotoDialog) {
+      return;
+    }
+    if (bloc.isEditingVehicle) {
+      _closeNow(success: bloc.state.status == RegistrationStatus.completed);
       return;
     }
     if (bloc.state.status == RegistrationStatus.completed ||
@@ -179,7 +187,9 @@ class _RegistrationBodyState extends State<_RegistrationBody> {
         context,
         icon: HugeIcons.strokeRoundedAlert02,
         iconColor: const Color(0xFFFF453A),
-        title: 'Registrazione non riuscita',
+        title: _editing
+            ? 'Modifiche non salvate'
+            : 'Registrazione non riuscita',
         message: state.message ?? 'Non e stato possibile salvare il veicolo.',
         actions: [
           AmDialogAction(
@@ -193,6 +203,10 @@ class _RegistrationBodyState extends State<_RegistrationBody> {
       return;
     }
     if (state.status != RegistrationStatus.completed) return;
+    if (_editing) {
+      _closeNow(success: true);
+      return;
+    }
     final closeRegistration = await showAmStatusDialog<bool>(
       context,
       icon: HugeIcons.strokeRoundedValidationApproval,
@@ -225,12 +239,22 @@ class _RegistrationBodyState extends State<_RegistrationBody> {
   final _verifyKey = GlobalKey<VerifyStepViewState>();
   final _workLogKey = GlobalKey<WorkLogStepViewState>();
 
-  late final List<Widget> _steps = [
-    const PhotoStepView(),
-    PlateStepView(key: _plateKey),
-    VerifyStepView(key: _verifyKey),
-    MechanicStepView(key: _mechanicKey),
-    WorkLogStepView(key: _workLogKey),
+  List<Widget> _steps(EdgeInsets viewportPadding) => [
+    PhotoStepView(viewportPadding: viewportPadding),
+    if (!_editing)
+      PlateStepView(key: _plateKey, viewportPadding: viewportPadding),
+    VerifyStepView(
+      key: _verifyKey,
+      keepAlive: _editing,
+      viewportPadding: viewportPadding,
+    ),
+    if (!_editing)
+      MechanicStepView(key: _mechanicKey, viewportPadding: viewportPadding),
+    WorkLogStepView(
+      key: _workLogKey,
+      editingExistingVehicle: _editing,
+      viewportPadding: viewportPadding,
+    ),
   ];
 
   @override
@@ -240,7 +264,7 @@ class _RegistrationBodyState extends State<_RegistrationBody> {
         .read<VehicleRegistrationBloc>()
         .state
         .currentStep;
-    _pageController = PageController(initialPage: initialStep);
+    _pageController = PageController(initialPage: _pageFor(initialStep));
   }
 
   @override
@@ -275,10 +299,11 @@ class _RegistrationBodyState extends State<_RegistrationBody> {
           prev.mechanicStatus != curr.mechanicStatus ||
           prev.status != curr.status,
       listener: (context, state) async {
+        final page = _pageFor(state.currentStep);
         if (_pageController.hasClients &&
-            _pageController.page?.round() != state.currentStep) {
+            _pageController.page?.round() != page) {
           _pageController.animateToPage(
-            state.currentStep,
+            page,
             duration: const Duration(milliseconds: 380),
             curve: Curves.easeInOutCubic,
           );
@@ -298,182 +323,76 @@ class _RegistrationBodyState extends State<_RegistrationBody> {
           prev.mechanicStatus != curr.mechanicStatus ||
           prev.lookupStatus != curr.lookupStatus,
       builder: (context, state) {
-        if (state.status == RegistrationStatus.completed) {
-          return _RegistrationCompletedView(
-            onClose: () => _closeNow(success: true),
-            photoWarning: state.photoWarning,
+        final colors = AmThemeColors.of(context);
+        if (!_editing && state.status == RegistrationStatus.completed) {
+          return Scaffold(
+            backgroundColor: colors.background,
+            body: _RegistrationCompletedView(
+              onClose: () => _closeNow(success: true),
+              photoWarning: state.photoWarning,
+            ),
           );
         }
-        final topInset = MediaQuery.paddingOf(context).top;
-        final keyboardOverlap = math.max(
-          0.0,
-          MediaQuery.viewInsetsOf(context).bottom -
-              _RegistrationBottomBar.extent(context),
-        );
-        return Column(
-          children: [
-            Padding(
-              padding: EdgeInsets.only(top: topInset),
-              child: AmWizardAppBar(
-                title: 'REGISTRA VEICOLO',
-                closeButton: true,
-                backButtonKey: const Key(
-                  'vehicle-registration-wizard-back-frame',
-                ),
-                onBackPressed: _chiudi,
+        final bloc = context.read<VehicleRegistrationBloc>();
+        final page = _pageFor(state.currentStep);
+        final showFooter = !state.isFirstStep || state.sourcePhoto == null;
+        return PopScope<Object?>(
+          canPop: !_editing,
+          onPopInvokedWithResult: (didPop, _) {
+            if (_editing && !didPop) _chiudi();
+          },
+          child: VehicleRegistrationScaffold(
+            header: AmWizardAppBar(
+              title: _editing ? 'MODIFICA VEICOLO' : 'REGISTRA VEICOLO',
+              closeButton: true,
+              backButtonKey: const Key(
+                'vehicle-registration-wizard-back-frame',
+              ),
+              onBackPressed: _chiudi,
+              bottom: AmWizardProgress(
+                steps: _labels,
+                currentStep: page,
+                color: colors.accent,
+                compact: true,
+                indicatorAsset: 'lib/assets/icons/car_red.svg',
               ),
             ),
-            AmWizardProgress(
-              steps: _stepLabels,
-              currentStep: state.currentStep,
-              color: AmThemeColors.of(context).accent,
-              indicatorAsset: 'lib/assets/icons/car_red.svg',
+            bodyBuilder: (viewportPadding) => PageView(
+              controller: _pageController,
+              physics: const NeverScrollableScrollPhysics(),
+              children: _steps(viewportPadding),
             ),
-            Expanded(
-              child: Padding(
-                // La barra resta nella sua posizione originale (e viene
-                // coperta dalla tastiera). Si restringe soltanto il viewport
-                // delle pagine per la porzione di tastiera che lo interseca.
-                padding: EdgeInsets.only(bottom: keyboardOverlap),
-                child: PageView(
-                  controller: _pageController,
-                  physics: const NeverScrollableScrollPhysics(),
-                  children: _steps,
-                ),
-              ),
-            ),
-            if (!state.isFirstStep || state.sourcePhoto == null)
-              _RegistrationBottomBar(
-                currentStep: state.currentStep,
-                photoLabel: state.draft.fotoFile == null
-                    ? 'Inserisci la targa a mano'
-                    : 'Continua con questa foto',
-                loading:
-                    state.photoBusy ||
-                    state.status == RegistrationStatus.loading ||
-                    state.mechanicStatus == MechanicLookupStatus.loading ||
-                    (state.currentStep == 1 &&
-                        state.lookupStatus == RegistrationLookupStatus.loading),
-                onBack: () => context.read<VehicleRegistrationBloc>().add(
-                  RegistrationStepBackPressed(),
-                ),
-                onMainPressed: () => _handleMainPressed(state.currentStep),
-              ),
-          ],
+            footer: showFooter
+                ? VehicleRegistrationFooter(
+                    showBack: page > 0,
+                    label: _footerLabel(state),
+                    loading:
+                        state.photoBusy ||
+                        state.status == RegistrationStatus.loading ||
+                        state.mechanicStatus == MechanicLookupStatus.loading ||
+                        (state.currentStep == 1 &&
+                            state.lookupStatus ==
+                                RegistrationLookupStatus.loading),
+                    onBack: () => bloc.add(RegistrationStepBackPressed()),
+                    onContinue: () => _handleMainPressed(state.currentStep),
+                  )
+                : null,
+          ),
         );
       },
     );
   }
-}
 
-/// Barra pulsanti fissa: NON viene ricreata ad ogni cambio step (a
-/// differenza di prima, quando ogni step aveva i propri bottoni). Quando si
-/// passa da uno step "singolo" (solo bottone principale, es. Targa) a uno
-/// "doppio" (Indietro + principale, es. Verifica) e viceversa, "Indietro"
-/// scorre/appare in dissolvenza mentre il bottone principale si
-/// restringe/allarga di conseguenza; la label del bottone principale cambia
-/// con un fade.
-class _RegistrationBottomBar extends StatelessWidget {
-  final int currentStep;
-  final bool loading;
-  final String photoLabel;
-  final VoidCallback onBack;
-  final VoidCallback onMainPressed;
-
-  const _RegistrationBottomBar({
-    required this.currentStep,
-    required this.loading,
-    required this.photoLabel,
-    required this.onBack,
-    required this.onMainPressed,
-  });
-
-  static const _labels = [
-    '',
-    'Trova veicolo',
-    'Continua',
-    'Collega meccanico',
-    'Registra',
-  ];
-
-  static double _bottomPadding(BuildContext context) =>
-      math.max(20.0, MediaQuery.viewPaddingOf(context).bottom + 8);
-
-  /// Spazio verticale gia' occupato sotto al PageView. Quando compare la
-  /// tastiera, questa parte non va sottratta una seconda volta al contenuto.
-  static double extent(BuildContext context) =>
-      20 + AmControlMetrics.standardButtonHeight + _bottomPadding(context);
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AmThemeColors.of(context);
-    final showBack = currentStep >= 1;
-    final label = showBack
-        ? _labels[currentStep.clamp(0, _labels.length - 1)]
-        : photoLabel;
-    final bottomPadding = _bottomPadding(context);
-
-    return Container(
-      padding: EdgeInsets.fromLTRB(20, 20, 20, bottomPadding),
-      // Altezza fissa e identica su tutti gli step: senza questo vincolo
-      // il pulsante circolare e quello principale restano sempre allineati
-      // anche durante l'animazione di comparsa di "Indietro".
-      child: SizedBox(
-        height: AmControlMetrics.standardButtonHeight,
-        child: Row(
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 320),
-              curve: Curves.easeInOutCubic,
-              width: showBack ? AmControlMetrics.standardButtonHeight : 0,
-              margin: EdgeInsets.only(right: showBack ? 16 : 0),
-              child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 200),
-                opacity: showBack ? 1 : 0,
-                child: SizedBox(
-                  width: AmControlMetrics.standardButtonHeight,
-                  height: AmControlMetrics.standardButtonHeight,
-                  child: AmIconButton(
-                    width: AmControlMetrics.standardButtonHeight,
-                    height: AmControlMetrics.standardButtonHeight,
-                    radius: AmControlMetrics.standardButtonHeight / 2,
-                    showShadow: true,
-                    shadowColor: colors.shadow.withValues(alpha: 0.18),
-                    shadowBlurRadius: 8,
-                    shadowOffset: const Offset(0, 3),
-                    backgroundColor: colors.surface,
-                    iconColor: colors.accent,
-                    icon: HugeIcons.strokeRoundedArrowRight01,
-                    iconTurns: 0.5,
-                    iconSize: AmControlMetrics.circularButtonIconSize,
-                    strokeWidth: 2.2,
-                    tooltip: 'Indietro',
-                    onPressed: onBack,
-                  ),
-                ),
-              ),
-            ),
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 250),
-                child: AmMainFab(
-                  key: ValueKey(label),
-                  label: label,
-                  height: AmControlMetrics.standardButtonHeight,
-                  width: double.infinity,
-                  color: colors.accent,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  isLoading: loading,
-                  onPressed: onMainPressed,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  String _footerLabel(VehicleRegistrationState state) =>
+      switch (state.currentStep) {
+        0 when state.draft.fotoFile != null => 'Continua con questa foto',
+        0 when _editing => 'Continua',
+        0 => 'Inserisci la targa a mano',
+        1 => 'Trova veicolo',
+        2 => 'Continua',
+        3 => 'Collega meccanico',
+        _ => _editing ? 'Salva' : 'Registra',
+      };
 }
 
 class _RegistrationCompletedView extends StatelessWidget {

@@ -12,7 +12,10 @@ import 'package:mocktail/mocktail.dart';
 
 class MockVehicleRegistrationBloc
     extends MockBloc<VehicleRegistrationEvent, VehicleRegistrationState>
-    implements VehicleRegistrationBloc {}
+    implements VehicleRegistrationBloc {
+  @override
+  bool isEditingVehicle = false;
+}
 
 void main() {
   setUpAll(() {
@@ -216,6 +219,50 @@ void main() {
         .firstWhere((container) => container.decoration is BoxDecoration);
     final inputDecoration = inputContainer.decoration! as BoxDecoration;
     expect(inputDecoration.color, AmThemeColors.dark.surface);
+  });
+
+  testWidgets('in modifica nasconde la targa e permette di salvare i dati', (
+    tester,
+  ) async {
+    final bloc = MockVehicleRegistrationBloc()..isEditingVehicle = true;
+    const state = VehicleRegistrationState(
+      currentStep: 2,
+      draft: VehicleDraft(
+        targa: 'AB123CD',
+        marca: 'Fiat',
+        modello: '500e',
+        anno: 2022,
+        carburante: 'Elettrico',
+        datiInModifica: true,
+      ),
+    );
+    whenListen(
+      bloc,
+      const Stream<VehicleRegistrationState>.empty(),
+      initialState: state,
+    );
+    final key = GlobalKey<VerifyStepViewState>();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AmTheme.dark,
+        home: Scaffold(
+          body: BlocProvider<VehicleRegistrationBloc>.value(
+            value: bloc,
+            child: VerifyStepView(key: key),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('AB123CD'), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is AmTextField && widget.label == 'Targa',
+      ),
+      findsNothing,
+    );
+    key.currentState!.submit();
+    verify(() => bloc.add(any(that: isA<VerifyStepSubmitted>()))).called(1);
   });
 
   testWidgets('mostra il popup quando mancano campi obbligatori', (

@@ -14,7 +14,9 @@ import '../../bloc/vehicle_registration_state.dart';
 /// tramite `GlobalKey<MechanicStepViewState>` cosi' i bottoni non vengono
 /// piu' ricreati (e "saltano" visivamente) ad ogni cambio step.
 class MechanicStepView extends StatefulWidget {
-  const MechanicStepView({super.key});
+  const MechanicStepView({super.key, this.viewportPadding = EdgeInsets.zero});
+
+  final EdgeInsets viewportPadding;
 
   @override
   State<MechanicStepView> createState() => MechanicStepViewState();
@@ -52,74 +54,74 @@ class MechanicStepViewState extends State<MechanicStepView> {
   @override
   Widget build(BuildContext context) {
     final colors = AmThemeColors.of(context);
-    return AmEdgeBlur(
-      child: SingleChildScrollView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.only(left: 24, right: 24, bottom: 24),
-        child: Column(
-          children: [
-            const SizedBox(height: 40),
-            const HugeIcon(
-              icon: HugeIcons.strokeRoundedAgreement01,
-              color: Color(0xFFE85A1A),
-              size: 56,
+    return SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding:
+          widget.viewportPadding +
+          const EdgeInsets.only(left: 24, right: 24, bottom: 24),
+      child: Column(
+        children: [
+          const SizedBox(height: 40),
+          const HugeIcon(
+            icon: HugeIcons.strokeRoundedAgreement01,
+            color: Color(0xFFE85A1A),
+            size: 56,
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'Meccanico di fiducia',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: colors.textPrimary,
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
             ),
-            const SizedBox(height: 20),
-            Text(
-              'Meccanico di fiducia',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: colors.textPrimary,
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Inserisci il codice del tuo meccanico di fiducia per collegarlo '
+            'al tuo veicolo.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: colors.textSecondary,
+              fontSize: 14,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 32),
+          Row(
+            children: [
+              AmTextField(
+                label: 'Codice meccanico',
+                placeholder: '123456',
+                controller: _codiceController,
+                isRequired: false,
+                obscureText: false,
+                keyboardType: TextInputType.number,
+                height: 52,
               ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'Inserisci il codice del tuo meccanico di fiducia per collegarlo '
-              'al tuo veicolo.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: colors.textSecondary,
-                fontSize: 14,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 32),
-            Row(
+            ],
+          ),
+          const SizedBox(height: 16),
+          BlocBuilder<VehicleRegistrationBloc, VehicleRegistrationState>(
+            builder: (context, state) => Column(
               children: [
-                AmTextField(
-                  label: 'Codice meccanico',
-                  placeholder: '123456',
-                  controller: _codiceController,
-                  isRequired: false,
-                  obscureText: false,
-                  keyboardType: TextInputType.number,
-                  height: 52,
+                TextButton(
+                  onPressed:
+                      state.mechanicStatus == MechanicLookupStatus.loading
+                      ? null
+                      : () => context.read<VehicleRegistrationBloc>().add(
+                          RegistrationWithoutMechanicPressed(),
+                        ),
+                  child: Text(
+                    'Non ho un meccanico',
+                    style: TextStyle(color: colors.accent, fontSize: 14),
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            BlocBuilder<VehicleRegistrationBloc, VehicleRegistrationState>(
-              builder: (context, state) => Column(
-                children: [
-                  TextButton(
-                    onPressed:
-                        state.mechanicStatus == MechanicLookupStatus.loading
-                        ? null
-                        : () => context.read<VehicleRegistrationBloc>().add(
-                            RegistrationWithoutMechanicPressed(),
-                          ),
-                    child: Text(
-                      'Non ho un meccanico',
-                      style: TextStyle(color: colors.accent, fontSize: 14),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

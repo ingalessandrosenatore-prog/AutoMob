@@ -13,7 +13,9 @@ import '../../../../../core/widgets/vehicle_photo_geometry.dart';
 import 'vehicle_photo_crop_editor.dart';
 
 class PhotoStepView extends StatelessWidget {
-  const PhotoStepView({super.key});
+  const PhotoStepView({super.key, this.viewportPadding = EdgeInsets.zero});
+
+  final EdgeInsets viewportPadding;
 
   Future<void> _confirm(BuildContext context, String plate) async {
     final bloc = context.read<VehicleRegistrationBloc>();
@@ -86,6 +88,7 @@ class PhotoStepView extends StatelessWidget {
         final bloc = context.read<VehicleRegistrationBloc>();
         final source = state.sourcePhoto;
         final scanning = state.photoStatus == RegistrationPhotoStatus.scanning;
+        final saving = state.photoStatus == RegistrationPhotoStatus.saving;
         if (state.lookupStatus == RegistrationLookupStatus.loading) {
           return const Center(child: CircularProgressIndicator());
         }
@@ -93,10 +96,17 @@ class PhotoStepView extends StatelessWidget {
           return Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  viewportPadding.top + 8,
+                  20,
+                  4,
+                ),
                 child: Text(
                   state.message ??
-                      'Sposta e ingrandisci la foto. Tieni la targa nella cornice.',
+                      (bloc.isEditingVehicle
+                          ? 'Sposta e ingrandisci la foto.'
+                          : 'Sposta e ingrandisci la foto. Tieni la targa nella cornice.'),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -104,6 +114,7 @@ class PhotoStepView extends StatelessWidget {
                 key: ValueKey(source.path),
                 photo: source,
                 scanning: scanning,
+                saving: saving,
                 onSave: (crop) => bloc.add(RegistrationCropSaved(crop)),
                 onChangePhoto: state.photoBusy || state.showsPhotoDialog
                     ? null
@@ -120,6 +131,8 @@ class PhotoStepView extends StatelessWidget {
           saved: state.draft.fotoFile,
           busy: state.photoBusy,
           message: state.message,
+          editing: bloc.isEditingVehicle,
+          viewportPadding: viewportPadding,
         );
       },
     );
@@ -131,11 +144,15 @@ class _PhotoSourceActions extends StatelessWidget {
     required this.saved,
     required this.busy,
     this.message,
+    required this.editing,
+    required this.viewportPadding,
   });
 
   final File? saved;
   final bool busy;
   final String? message;
+  final EdgeInsets viewportPadding;
+  final bool editing;
 
   @override
   Widget build(BuildContext context) {
@@ -143,12 +160,14 @@ class _PhotoSourceActions extends StatelessWidget {
     final colors = AmThemeColors.of(context);
     final photo = saved;
     return ListView(
-      padding: const EdgeInsets.symmetric(
-        horizontal:
-            VehiclePhotoGeometry.cardPadding +
-            VehiclePhotoGeometry.surfacePadding,
-        vertical: 24,
-      ),
+      padding:
+          viewportPadding +
+          const EdgeInsets.symmetric(
+            horizontal:
+                VehiclePhotoGeometry.cardPadding +
+                VehiclePhotoGeometry.surfacePadding,
+            vertical: 24,
+          ),
       children: [
         Text(
           'Foto del veicolo',
@@ -161,7 +180,10 @@ class _PhotoSourceActions extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          message ?? 'Inquadra l’auto con la targa ben visibile.',
+          message ??
+              (editing
+                  ? 'Scegli una nuova foto per la scheda.'
+                  : 'Inquadra l’auto con la targa ben visibile.'),
           textAlign: TextAlign.center,
           style: TextStyle(color: colors.textSecondary, fontSize: 14),
         ),

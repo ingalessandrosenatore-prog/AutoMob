@@ -13,4 +13,9 @@ abstract interface class RegistrationPhotoRepository {
     VehiclePhotoCrop crop,
   );
   Future<List<String>> readOriginal(RegistrationPhoto photo);
+  Future<Either<Failure, String>> saveCroppedPhoto(
+    String plate,
+    RegistrationPhoto photo,
+    VehiclePhotoCrop crop,
+  );
 }

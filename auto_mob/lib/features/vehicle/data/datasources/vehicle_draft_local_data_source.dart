@@ -13,6 +13,7 @@ abstract class VehicleDraftLocalDataSource {
   Future<void> clearDraft();
   Future<void> saveFoto(File foto, String targa);
   Future<File?> readFoto(String targa);
+  Future<void> removeFoto(String targa);
   String getFotoPath(String targa);
 }
 
@@ -121,12 +122,6 @@ class VehicleDraftLocalDataSourceImpl implements VehicleDraftLocalDataSource {
         ?prefs.getString(_fotoPrefsKey(targaNormalizzata)),
         ?prefs.getString(_legacyLowercaseFotoPrefsKey(targaNormalizzata)),
       };
-      await _cancellaVecchieFoto(
-        targaNormalizzata,
-        tieni: nomeFile,
-        vecchiNomi: vecchiNomi,
-      );
-
       // Registra il nome corrente: getFotoPath lo legge senza toccare il disco.
       final salvata = await prefs.setString(
         _fotoPrefsKey(targaNormalizzata),
@@ -135,6 +130,12 @@ class VehicleDraftLocalDataSourceImpl implements VehicleDraftLocalDataSource {
       if (!salvata) {
         throw const CacheException('Indice locale della foto non salvato');
       }
+
+      await _cancellaVecchieFoto(
+        targaNormalizzata,
+        tieni: nomeFile,
+        vecchiNomi: vecchiNomi,
+      );
 
       // Pulisce l'eventuale chiave creata dalle versioni precedenti quando la
       // targa proveniva dal database in minuscolo.
@@ -153,7 +154,7 @@ class VehicleDraftLocalDataSourceImpl implements VehicleDraftLocalDataSource {
   /// scritto). Best-effort: eventuali errori di delete non sono fatali.
   Future<void> _cancellaVecchieFoto(
     String targa, {
-    required String tieni,
+    String? tieni,
     required Set<String> vecchiNomi,
   }) async {
     final candidati = <String>{
@@ -172,6 +173,20 @@ class VehicleDraftLocalDataSourceImpl implements VehicleDraftLocalDataSource {
         }
       }
     }
+  }
+
+  @override
+  Future<void> removeFoto(String targa) async {
+    final plate = _normalizeTarga(targa);
+    final currentKey = _fotoPrefsKey(plate);
+    final legacyKey = _legacyLowercaseFotoPrefsKey(plate);
+    final names = <String>{
+      ?prefs.getString(currentKey),
+      ?prefs.getString(legacyKey),
+    };
+    await prefs.remove(currentKey);
+    await prefs.remove(legacyKey);
+    await _cancellaVecchieFoto(plate, vecchiNomi: names);
   }
 
   @override

@@ -18,7 +18,9 @@ const _accent = Color(0xFFE85A1A);
 /// ([VehicleRegistrationPage]): questo widget espone [submit] tramite
 /// `GlobalKey<PlateStepViewState>`.
 class PlateStepView extends StatefulWidget {
-  const PlateStepView({super.key});
+  const PlateStepView({super.key, this.viewportPadding = EdgeInsets.zero});
+
+  final EdgeInsets viewportPadding;
 
   @override
   State<PlateStepView> createState() => PlateStepViewState();
@@ -79,84 +81,84 @@ class PlateStepViewState extends State<PlateStepView> {
         _targaController.text = state.draft.targa ?? '';
         _submitted = false;
       },
-      child: AmEdgeBlur(
-        child: SingleChildScrollView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.only(left: 24, right: 24, bottom: 24),
-          child: Column(
-            children: [
-              const SizedBox(height: 32),
-              Container(
-                width: 100,
-                height: 100,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1C1C1E),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: _accent, width: 2),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Image.asset(
-                  _logoOfficinaDefault,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => const HugeIcon(
-                    icon: HugeIcons.strokeRoundedWrench01,
-                    color: _accent,
-                    size: 48,
-                  ),
+      child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding:
+            widget.viewportPadding +
+            const EdgeInsets.only(left: 24, right: 24, bottom: 24),
+        child: Column(
+          children: [
+            const SizedBox(height: 32),
+            Container(
+              width: 100,
+              height: 100,
+              decoration: BoxDecoration(
+                color: const Color(0xFF1C1C1E),
+                shape: BoxShape.circle,
+                border: Border.all(color: _accent, width: 2),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Image.asset(
+                _logoOfficinaDefault,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => const HugeIcon(
+                  icon: HugeIcons.strokeRoundedWrench01,
+                  color: _accent,
+                  size: 48,
                 ),
               ),
-              const SizedBox(height: 20),
-              BlocBuilder<VehicleRegistrationBloc, VehicleRegistrationState>(
-                buildWhen: (previous, current) =>
-                    previous.draft.meccanicoNome != current.draft.meccanicoNome,
-                builder: (context, state) => Text(
-                  state.draft.meccanicoNome == null
-                      ? 'Registra il tuo veicolo'
-                      : 'Benvenuto in ${state.draft.meccanicoNome}',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'Inserisci la targa del tuo veicolo e proveremo a recuperare i dati automaticamente.',
+            ),
+            const SizedBox(height: 20),
+            BlocBuilder<VehicleRegistrationBloc, VehicleRegistrationState>(
+              buildWhen: (previous, current) =>
+                  previous.draft.meccanicoNome != current.draft.meccanicoNome,
+              builder: (context, state) => Text(
+                state.draft.meccanicoNome == null
+                    ? 'Registra il tuo veicolo'
+                    : 'Benvenuto in ${state.draft.meccanicoNome}',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Color(0xFF8E8E93),
-                  fontSize: 14,
-                  height: 1.4,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 32),
-              Row(
-                children: [
-                  AmTextField(
-                    label: 'Targa',
-                    placeholder: 'AB 123 CD',
-                    controller: _targaController,
-                    isRequired: true,
-                    obscureText: false,
-                    keyboardType: TextInputType.text,
-                    onChanged: (_) => setState(() {}),
-                    errorText:
-                        _submitted &&
-                            !RegExp(r'^[A-Z]{2}[0-9]{3}[A-Z]{2}$').hasMatch(
-                              _targaController.text
-                                  .replaceAll(RegExp(r'[^A-Za-z0-9]'), '')
-                                  .toUpperCase(),
-                            )
-                        ? 'Formato richiesto: AA123AA'
-                        : null,
-                    height: 52,
-                  ),
-                ],
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Inserisci la targa del tuo veicolo e proveremo a recuperare i dati automaticamente.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Color(0xFF8E8E93),
+                fontSize: 14,
+                height: 1.4,
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 32),
+            Row(
+              children: [
+                AmTextField(
+                  label: 'Targa',
+                  placeholder: 'AB 123 CD',
+                  controller: _targaController,
+                  isRequired: true,
+                  obscureText: false,
+                  keyboardType: TextInputType.text,
+                  onChanged: (_) => setState(() {}),
+                  errorText:
+                      _submitted &&
+                          !RegExp(r'^[A-Z]{2}[0-9]{3}[A-Z]{2}$').hasMatch(
+                            _targaController.text
+                                .replaceAll(RegExp(r'[^A-Za-z0-9]'), '')
+                                .toUpperCase(),
+                          )
+                      ? 'Formato richiesto: AA123AA'
+                      : null,
+                  height: 52,
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

@@ -16,12 +16,14 @@ class VehiclePhotoCropEditor extends StatefulWidget {
     super.key,
     required this.photo,
     required this.scanning,
+    this.saving = false,
     required this.onSave,
     required this.onChangePhoto,
   });
 
   final RegistrationPhoto photo;
   final bool scanning;
+  final bool saving;
   final ValueChanged<VehiclePhotoCrop> onSave;
   final VoidCallback? onChangePhoto;
 
@@ -109,7 +111,7 @@ class _VehiclePhotoCropEditorState extends State<VehiclePhotoCropEditor> {
                 size: area,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onScaleStart: widget.scanning
+                  onScaleStart: widget.scanning || widget.saving
                       ? null
                       : (details) {
                           _gestureStart = _transform.value;
@@ -117,7 +119,7 @@ class _VehiclePhotoCropEditorState extends State<VehiclePhotoCropEditor> {
                               details.localFocalPoint -
                               _photoRect(frame, _gestureStart).center;
                         },
-                  onScaleUpdate: widget.scanning
+                  onScaleUpdate: widget.scanning || widget.saving
                       ? null
                       : (details) {
                           final zoom = (_gestureStart.zoom * details.scale)
@@ -180,11 +182,13 @@ class _VehiclePhotoCropEditorState extends State<VehiclePhotoCropEditor> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      if (widget.scanning)
+                      if (widget.scanning || widget.saving)
                         Semantics(
                           liveRegion: true,
                           child: Text(
-                            'Cerco la targa…',
+                            widget.scanning
+                                ? 'Cerco la targa…'
+                                : 'Salvataggio…',
                             style: TextStyle(
                               color: colors.textSecondary,
                               fontSize: 14,

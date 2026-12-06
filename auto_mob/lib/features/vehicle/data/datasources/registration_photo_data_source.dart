@@ -41,13 +41,19 @@ class RegistrationPhotoDataSource {
 
   Future<PreparedRegistrationPhoto> prepare(
     RegistrationPhoto photo,
-    VehiclePhotoCrop crop,
-  ) async {
+    VehiclePhotoCrop crop, {
+    bool recognizePlate = true,
+  }) async {
     final scratch = await Directory.systemTemp.createTemp('automob_ocr_');
     try {
       final pixels = await _crop(photo.path, crop);
-      final input = await File('${scratch.path}/crop.png').writeAsBytes(pixels);
-      final lines = await _ocr.read(input.path);
+      final lines = <String>[];
+      if (recognizePlate) {
+        final input = await File(
+          '${scratch.path}/crop.png',
+        ).writeAsBytes(pixels);
+        lines.addAll(await _ocr.read(input.path));
+      }
 
       // OCR gets the original crop resolution. Only the persisted JPEG is reduced.
       final jpeg = await compute(_encodePhoto, pixels);
