@@ -205,21 +205,29 @@ const dispatchRows = async (
   if (!rawAccount) throw new Error("firebase-service-account-missing");
   const account = JSON.parse(rawAccount) as ServiceAccount;
   const accessToken = await accessTokenFor(account);
-  const activeKeys = new Set(
+  const candidatesByKey = new Map(
     currentCandidates.map((candidate) =>
-      `${candidate.vehicle_id}:${candidate.category}`
+      [candidate.deduplication_key, candidate] as const
     ),
   );
   const results: Record<string, unknown>[] = [];
 
   for (const row of rows) {
-    const key = `${row.vehicle_id}:${row.category}`;
-    if (!skipRevalidation && !activeKeys.has(key)) {
+    const candidate = candidatesByKey.get(row.deduplication_key);
+    if (!skipRevalidation && candidate?.user_id !== row.user_id) {
       await admin.from("notification_outbox")
         .update({ status: "cancelled" }).eq("id", row.id);
       results.push({ id: row.id, status: "cancelled" });
       continue;
     }
+    // An intervention can be completed between queueing and sending.
+    // Use the freshly evaluated text and reasons even if the category survives.
+    const current = candidate ?? row;
+    const copy = {
+      title: current.title,
+      body: current.body,
+      reasons: current.reasons,
+    };
 
     const { data: devices, error: devicesError } = await admin
       .from("device_tokens")
@@ -232,7 +240,7 @@ const dispatchRows = async (
 
     if (!devices || devices.length === 0) {
       await admin.from("notification_outbox")
-        .update({ status: "no_device" }).eq("id", row.id);
+        .update({ ...copy, status: "no_device" }).eq("id", row.id);
       results.push({ id: row.id, status: "no_device" });
       continue;
     }
@@ -244,7 +252,7 @@ const dispatchRows = async (
         account,
         accessToken,
         String(device.token),
-        row,
+        { ...row, ...copy },
       );
 
       await admin.from("notification_deliveries").upsert({
@@ -274,6 +282,7 @@ const dispatchRows = async (
 
     const status = sentCount > 0 ? "sent" : "failed";
     await admin.from("notification_outbox").update({
+      ...copy,
       status,
       sent_at: sentCount > 0 ? new Date().toISOString() : null,
       last_error: sentCount > 0 ? null : lastError,
@@ -343,7 +352,8 @@ Deno.serve(async (request: Request) => {
     return json({ success: true, skipped: "different-local-time" });
   }
 
-  const asOf = action === "preview" || action === "enqueue_test"
+  const useScheduledCopy = action === "send_test" && body.use_scheduled_copy === true;
+  const asOf = action === "preview" || action === "enqueue_test" || useScheduledCopy
     ? String(body.as_of ?? romeDate(now))
     : romeDate(now);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf)) {
@@ -411,6 +421,17 @@ Deno.serve(async (request: Request) => {
       if (!["km", "maintenance_kpi", "revision"].includes(category)) {
         return json({ success: false, code: "invalid-category" }, 400);
       }
+      const scheduledCopy = useScheduledCopy
+        ? candidates.find((candidate) =>
+          candidate.user_id === targetUserId &&
+          candidate.vehicle_id === vehicleId &&
+          candidate.category === category
+        )
+        : undefined;
+      if (useScheduledCopy && !scheduledCopy) {
+        return json({ success: false, code: "no-scheduled-reminder" }, 404);
+      }
+
       const copy = notificationCopy(category);
       const testCandidate: Candidate = {
         user_id: targetUserId,
@@ -418,8 +439,8 @@ Deno.serve(async (request: Request) => {
         category,
         reasons: [{ type: "manual-test" }],
         scheduled_for: now.toISOString(),
-        title: `Test AutoMob - ${copy.title}`,
-        body: copy.body,
+        title: scheduledCopy?.title ?? `Test AutoMob - ${copy.title}`,
+        body: scheduledCopy?.body ?? copy.body,
         deduplication_key: `${vehicleId}:${category}:${asOf}`,
       };
       const rows = await enqueue(admin, [testCandidate], asOf, true);

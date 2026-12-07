@@ -26,13 +26,14 @@ tablet. Un logout disattiva il token di quell'installazione.
 
 | Categoria | Regola | Ripetizione | Orario italiano |
 |---|---|---|---|
-| `km` | nessuna riga nuova in `vehicle_history` da piu di 2 giorni | ogni 2 giorni finche arriva un aggiornamento | 18:00, oppure 09:00 se nello stesso giorno c'e la revisione |
-| `maintenance_kpi` | almeno un KPI tra tagliando, distribuzione, cambio/inversione pneumatici e negativo da piu di 2 giorni | ogni 2 giorni finche il KPI resta negativo | 13:00 |
-| `revision` | 7 giorni prima, 1 giorno prima, poi 1, 3, 5... giorni dopo | alle scadenze indicate | 18:00 |
+| `km` | nessuna riga nuova in `vehicle_history` da almeno 3 giorni | al massimo ogni 3 giorni finché manca un aggiornamento | 18:00, con precedenza alla revisione dello stesso veicolo |
+| `maintenance_kpi` | per i pezzi configurati restano al massimo 2.000 km oppure è arrivata la scadenza per data. Per le categorie prive di piano componenti vale la soglia chilometrica superata da almeno 2 giorni | al massimo una volta ogni 7 giorni finché la soglia resta superata | 13:00 |
+| `revision` | 7 giorni prima, il giorno prima e il giorno dopo la scadenza | un solo richiamo dopo la scadenza | 18:00 |
 
-Per la manutenzione viene creata una sola notifica per veicolo. Il campo JSON
-`reasons` puo contenere piu elementi, ma l'utente non riceve quattro push.
-Qualsiasi nuovo record in `vehicle_history` e considerato un aggiornamento KM.
+Il titolo include marca, modello e la targa completa in maiuscolo. Il testo
+della revisione indica quanto manca. Per la manutenzione una sola notifica per
+veicolo elenca gli interventi scaduti, presenti anche nel campo JSON `reasons`.
+Qualsiasi nuovo record in `vehicle_history` è considerato un aggiornamento KM.
 
 Gli orari sono calcolati in `Europe/Rome`. In Postgres sono salvati in UTC;
 l'Edge Function controlla di nuovo l'ora italiana, quindi il doppio job
@@ -136,7 +137,7 @@ solo dopo aver configurato APNs nell'account Apple/Firebase.
 1. token gia autorizzato all'avvio: lo registra;
 2. token rinnovato da Firebase: registra quello nuovo;
 3. notifica ricevuta con app aperta: mostra uno SnackBar;
-4. tap su notifica chiusa/background: apre la dashboard del veicolo indicato.
+4. Il tap su una notifica apre la Home. A freddo passa dallo splash e, quando necessario, dal login. In primo piano il banner offre il pulsante «Apri».
 
 Il logout tenta di disattivare il token ma non viene mai bloccato da un errore
 Firebase o di rete.

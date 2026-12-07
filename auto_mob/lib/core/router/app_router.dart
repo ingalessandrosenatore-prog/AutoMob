@@ -403,43 +403,13 @@ class AppRouter {
     ],
   );
 
-  /// Apre la dashboard dal tap su una notifica ricevuta.
-  static Future<void> openNotification(Map<String, dynamic> data) async {
-    // A cold start il messaggio FCM puo' arrivare mentre AuthBloc e GoRouter
-    // stanno ancora mostrando lo splash. Aspettiamo la sessione e il primo
-    // frame stabile: cosi' non proviamo ad aprire una route troppo presto.
-    if (_auth.state is! AuthAuthenticated) {
-      await _auth.stream.firstWhere((state) => state is AuthAuthenticated);
-    }
-    await WidgetsBinding.instance.endOfFrame;
-
-    final works = data['type'] == 'maintenance_kpi';
-    final vehicleId = data['vehicle_id']?.toString();
-    final selectedVehicle = vehicleId == null || vehicleId.isEmpty
-        ? null
-        : vehicleId;
-    final destination = works
-        ? '/lavori'
-        : Uri(
-            path: '/home',
-            queryParameters: {'vehicleId': ?selectedVehicle},
-          ).toString();
-
-    if (router.routeInformationProvider.value.uri.path == '/splash' &&
-        (!_startupAnimationFinished.value ||
-            dashboardStartup.state is! DashboardLoaded)) {
-      router.go(
-        Uri(
-          path: '/splash',
-          queryParameters: {
-            if (works) 'works': '1',
-            'vehicleId': ?selectedVehicle,
-          },
-        ).toString(),
-      );
+  static void openNotification() {
+    // At cold start the existing session and splash guards already lead home.
+    if (_auth.state is! AuthAuthenticated ||
+        router.routeInformationProvider.value.uri.path == '/splash') {
       return;
     }
-    router.go(destination);
+    router.go('/home');
   }
 
   /// In foreground FCM non mostra automaticamente il banner su Android.
@@ -450,9 +420,15 @@ class AppRouter {
   }) {
     final context = rootNavigatorKey.currentContext;
     if (context == null) return;
-    ScaffoldMessenger.maybeOf(
-      context,
-    )?.showSnackBar(SnackBar(content: Text('$title\n$body')));
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text('$title\n$body'),
+        action: const SnackBarAction(
+          label: 'Apri',
+          onPressed: openNotification,
+        ),
+      ),
+    );
   }
 
   /// Unico punto che decide la navigazione legata all'auth.
@@ -492,12 +468,7 @@ class AppRouter {
       final loaded = dashboardStartup.state is DashboardLoaded;
       if (atSplash) {
         if (!loaded) return null;
-        final params = state.uri.queryParameters;
-        if (params['works'] == '1') return '/lavori';
-        return Uri(
-          path: '/home',
-          queryParameters: {'vehicleId': ?params['vehicleId']},
-        ).toString();
+        return '/home';
       }
       return (atAuth || atVerification) ? (loaded ? '/home' : '/splash') : null;
     }

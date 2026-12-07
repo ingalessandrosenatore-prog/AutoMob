@@ -49,7 +49,7 @@ void main() async {
 
   WidgetsBinding.instance.addPostFrameCallback((_) {
     di.sl<NotificationMessageCoordinator>().start(
-      onOpened: (data, _, _) => AppRouter.openNotification(data),
+      onOpened: (_, _, _) => AppRouter.openNotification(),
       onForeground: (_, title, body) {
         AppRouter.showForegroundNotification(
           title: title ?? 'AutoMob',
